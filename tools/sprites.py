@@ -2519,7 +2519,9 @@ def issue(name):
             c.rect(px + 5, 55, 3, 2, 'W'); c.rect(px + 7, 56, 2, 2, 'W')
         return c.outline()
     if name == 'ears':                                                          # brown wax round the ear opening
-        c.ellipse(51, 24, 2.2, 2, 't'); c.put(49, 20, 'y'); c.put(52, 16, 't'); c.rect(48, 26, 2, 1, 'd'); c.put(53, 21, 'y')
+        c.ellipse(50, 25, 4.6, 5, 't'); c.ellipse(50, 24.5, 3.3, 3.8, 'y'); c.rect(49, 24, 3, 3, 'h'); c.put(50, 25, 'k')      # a big blob of wax in the ear
+        for x, y in ((46, 19), (54, 20), (46, 29), (54, 28), (51, 15)):                                                       # crumbs of wax round it
+            c.rect(x, y, 2, 2, 'y'); c.put(x, y, 'h')
     elif name == 'teeth':                                                       # yellow tartar
         c.rect(63, 27, 8, 1, 'y'); c.put(64, 27, 't'); c.put(67, 27, 't'); c.put(70, 27, 't')
     elif name == 'fleas':                                                       # fleas and itchy red spots on the back

@@ -42,6 +42,18 @@ export class Preload extends GameScene {
   constructor() { super('Preload'); }
 
   preload() {
+    // A file that fails to load or decode (a flaky connection, a file being rewritten) is asked for once more instead of leaving Phaser's
+    // black "missing texture" square in the game.
+    const tried = new Set();
+    this.load.on('loaderror', f => {
+      if (tried.has(f.key)) return;
+      tried.add(f.key);
+      const L = this.load, url = `${f.url}?retry=1`;
+      if (f.type === 'image') L.image(f.key, url);
+      else if (f.type === 'spritesheet') L.spritesheet(f.key, url, f.config.frameConfig ?? f.config);
+      else if (f.type === 'audio') L.audio(f.key, url);
+      L.start();
+    });
     this.anims.create({ key: 'loading_pup', frames: this.anims.generateFrameNumbers('loading_pup'), frameRate: 6, repeat: -1 });
     this.add.sprite(320, 152, 'loading_pup').setScale(2).play('loading_pup');
     const paws = Array.from({ length: 8 }, (_, i) => this.add.image(216 + i * 26, 210, 'paw_empty').setOrigin(0).setScale(2));
