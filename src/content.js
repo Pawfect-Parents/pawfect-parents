@@ -156,74 +156,94 @@ export const LEVEL1 = {
   },
 };
 
-// Level 2 (GAME_DESIGN.md section 7). Positions are world pixels (320x180) and mirror SPOT, CU_HITS and BATH in tools/sprites.py.
+// Level 2 (GAME_DESIGN.md section 7). Positions are world pixels (320x180) and mirror SPOT, BATH and the Z_* constants in tools/sprites.py.
 export const LEVEL2 = {
   drainPerSec: 0.35,
   hintAfterMs: 25000,
 
   spot: {
-    layout: { frames: [6, 164], top: 28, w: 150, dogDx: 37, dogFeet: 114, bigGround: 58, itemXs: [20, 46, 74, 102, 130], itemBottom: 162 },
+    layout: { frames: [6, 164], top: 28, w: 150, dogDx: 37, dogFeet: 114, bigGround: 58, itemXs: [20, 46, 74, 102, 130], itemBottom: 152, labelY: 154 },
     bodyParts: ['ears', 'teeth', 'eyes', 'paws', 'coat', 'tail'],
     tray: ['toothpaste', 'shampoo', 'flea', 'toy', 'brush'],
     total: 8,
-    intro: "On the left is a healthy dog. On the right is {name}, with the grooming bag from home. Tap anything to look closer. Can you find 8 differences?",
-    closer: 'Compare the two. Tap the difference if you see one, or tap Back.',
+    intro: "On the left is a healthy dog. On the right is {name}, with the grooming bag from home. Tap anything that looks different. Can you find 8 differences?",
     hint: "Look closely at {name}'s {part}.",
-    miss: 'Look again: compare both pictures.',
-    missAgain: 'Hmm, not there.',
     already: 'We already found that one!',
+    found: { nails: 'long nails', ears: 'dirty ears', teeth: 'yellow teeth', fleas: 'fleas', toothpaste: 'the toothpaste for people', shampoo: 'the shampoo for people',
+             flea: 'the flea drops for cats', toy: 'the toy that is too small' },       // what each find is called in the passport
     done: "Great eyes! You found all 8. And now, one last thing for {name}: a vaccine.",
-    // the 8 differences: what part (or tray product) shows it, where it is circled in the overview (world px from the dog / item),
-    // the close-up hit box (close-up art px, 120x110), and what the vet says
+    // the 8 differences: what part (or tray product) shows it, where it is circled on the dog (world px from the dog's corner), and what
+    // the vet says: a comparison of the healthy side and {name}'s side, then why it matters
     diffs: {
       nails: { part: 'paws', ring: [45, 46], hit: [20, 28, 80, 26],
-               fact: "{name}'s nails are too long. Long nails hurt when a dog walks, so trim the tips regularly." },
+               fact: "Look at the paws. The healthy dog's nails are short, but {name}'s nails are long and curl over the toes. Long nails make walking hurt, so trim just the clear tips often." },
       ears: { part: 'ears', ring: [40, 10], hit: [44, 52, 34, 34],
-              fact: 'Brown wax in the ears! A gentle dog ear cleaner helps, and a weekly check keeps ears healthy.' },
+              fact: "Look at the ears. The healthy dog's ears are clean, but {name}'s have brown wax. A vet can clean ears safely, and you can check them every week." },
       teeth: { part: 'teeth', ring: [58, 18], hit: [12, 34, 96, 46],
-               fact: 'Yellow tartar on the teeth. Brushing a few times a week with dog toothpaste keeps teeth and gums healthy.' },
+               fact: "Look at the teeth. The healthy dog's teeth are white, but {name}'s have yellow tartar. Brushing a few times a week with dog toothpaste keeps teeth and gums healthy." },
       fleas: { part: 'coat', ring: [21, 17], hit: [46, 24, 44, 34],
-               fact: 'Fleas! They make dogs itch and can spread illness. Monthly flea prevention keeps them away.' },
+               fact: "Look at the coat. The healthy dog's fur is smooth, but {name}'s has tiny dark fleas and red itchy spots. Fleas can spread illness, so monthly flea prevention keeps them away." },
       toothpaste: { part: 'toothpaste', hit: [22, 37, 62, 28],
-                    fact: 'That toothpaste is for people. It often has xylitol or fluoride, which are unsafe for dogs to swallow.' },
+                    fact: 'Look at the tubes. The healthy dog has toothpaste made for dogs, but the one from home is for people. It often has xylitol or fluoride, which are unsafe for dogs to swallow.' },
       shampoo: { part: 'shampoo', hit: [28, 32, 42, 48],
-                 fact: "That shampoo is for people. A dog's skin is different from ours, so use a shampoo made for dogs." },
+                 fact: "Look at the bottles. The healthy dog's bottle says DOG, but the one from home is for people. A dog's skin is different from ours, so use a shampoo made for dogs." },
       flea: { part: 'flea', hit: [20, 24, 66, 68],
-              fact: 'Those flea drops are for cats! Flea products are made for one kind of animal, so always match the label.' },
+              fact: "Look at the boxes. The healthy dog's flea drops say DOG, but the box from home is for cats. Flea products are made for one kind of animal, so always match the label." },
       toy: { part: 'toy', hit: [52, 60, 26, 26],
-             fact: 'That ball is small enough to swallow, and it could make a dog choke. Choose a toy bigger than its mouth.' },
+             fact: "Look at the toys. The healthy dog has a big chew ring, but {name}'s toy is a tiny ball. It is small enough to swallow and could make a dog choke, so choose a toy bigger than its mouth." },
     },
     decoys: { eyes: "{name}'s eyes look just like the healthy dog's: bright and clear!", tail: 'Both tails look the same. Fluffy and happy!',
               brush: 'Both brushes are the same. That brush is just right!' },
+    labels: { toothpaste: 'Tooth-\npaste', shampoo: 'Shampoo', flea: 'Flea\ndrops', toy: 'Toy', brush: 'Brush' },   // written under each tray product
     names: { ears: 'ears', teeth: 'teeth', eyes: 'eyes', paws: 'paws', coat: 'coat', tail: 'tail', toothpaste: 'toothpaste',
              shampoo: 'shampoo', flea: 'flea drops', toy: 'toy', brush: 'brush' },
   },
 
   bath: {
-    layout: { matX: 172, matFeet: 130, tubX: 62, tubFeet: 112, shelfX: 270, boards: [56, 94], bigGround: 58 },
-    order: ['toothbrush', 'clippers', 'ear', 'shampoo', 'towel', 'flea'],
-    intro: "Bath time! Drag each thing from the shelf onto the right part of {name}. Teeth, nails and ears come first.",
+    // the overview: the dog on the mat and a shelf with three boards (two things each)
+    layout: { matX: 172, matFeet: 130, bigGround: 58, shelfXs: [264, 293], boards: [46, 78, 110] },
+    // the close-up scenes: tooth boxes [x, y, w, h], the claws (base centre + bottom, size, clear tip), the shower scene's dog, flea spots
+    zoom: {
+      teeth: [[64, 76, 30, 46], [100, 76, 30, 32], [136, 76, 30, 28], [172, 76, 30, 28], [208, 76, 30, 32], [244, 76, 30, 46]],
+      nails: { bases: [[112, 100], [142, 84], [178, 84], [208, 100]], w: 12, h: 36, tip: 18 },
+      dog: [122, 72],
+      fleas: { spots: [[60, 72], [150, 66], [244, 72], [92, 120], [192, 130], [262, 126]], total: 6 },
+    },
+    order: ['toothbrush', 'clippers', 'shampoo', 'towel', 'comb', 'flea'],
+    intro: "Bath time! Drag each thing from the shelf onto the right part of {name}. Start with the teeth and nails.",
     hint: 'Drag something from the shelf onto {name}.',
     wrong: "Not there! The {item} is for {name}'s {part}.",
     notYet: {
-      shampoo: 'Shampoo comes in the tub. Teeth, nails and ears first!',
-      towel: 'The towel comes after the bath.',
-      flea: 'Flea drops go on after the bath, once {name} is dry.',
+      shampoo: 'Shampoo comes after the teeth and nails.',
+      towel: 'The towel comes after the shampoo and rinse.',
+      comb: 'The flea comb comes after {name} is dry.',
+      flea: 'Flea drops go on last, after the flea comb.',
       done: 'We already did that one!',
     },
     items: {
-      toothbrush: { name: 'dog toothbrush', part: 'teeth', issue: 'teeth', line: 'Dog toothpaste, little circles... bye-bye, tartar!' },
-      clippers: { name: 'nail clippers', part: 'paws', issue: 'nails', line: 'Just the tips, and never too short. Much better!' },
-      ear: { name: 'ear cleaner', part: 'ears', issue: 'ears', line: 'A little cleaner, then a gentle wipe. Clean ears!' },
-      shampoo: { name: 'dog shampoo', part: 'coat', line: 'Now scrub! Rub {name} back and forth to make lots of bubbles.' },
-      towel: { name: 'towel', part: 'coat', line: 'Rub {name} dry with the towel.' },
-      flea: { name: 'flea drops', part: 'neck', issue: 'fleas', line: "Flea drops go on the back of the neck, where {name} can't lick them off." },
+      toothbrush: { name: 'dog toothbrush', part: 'teeth', issue: 'teeth', cap: 'Brush the dirty teeth clean. Rub back and forth!',
+                    line: 'Dog toothpaste and a gentle brush. Rub each dirty tooth clean!', title: 'Sparkly teeth',
+                    after: 'Brushing a few times a week keeps teeth and gums healthy. Always use toothpaste made for dogs, never the kind made for people.' },
+      clippers: { name: 'nail clippers', part: 'paws', issue: 'nails', cap: 'Clip only the clear tip. Never the pink part!',
+                  line: 'Drag the clippers to each nail and snip just the clear tip.', title: 'Safe trimming',
+                  quick: 'Not the pink part! That part has blood and feels pain. Only snip the clear tip.', quickShort: 'Ouch! Only the clear tip!',
+                  after: 'Trim only the clear tip. The pink part, called the quick, has blood and nerves, and it hurts if it is cut.' },
+      shampoo: { name: 'dog shampoo', part: 'coat', cap: 'Rub {name} all over to make lots of bubbles!', rinseCap: 'Wash all the bubbles off with the shower.',
+                 line: 'Dog shampoo only! Rub {name} all over to make lots of bubbles.', rinseLine: 'So many bubbles! Now rinse every one of them off.',
+                 title: 'Rinse well', after: "Rinse until every bubble is gone. Soap left on the skin makes a dog's skin dry and itchy." },
+      towel: { name: 'towel', part: 'coat', cap: 'Rub {name} dry with the towel.', line: 'Rub {name} dry with the towel.',
+               title: 'Dry and warm', after: 'Rub the coat dry with a towel. A dog that stays wet can get cold.' },
+      comb: { name: 'flea comb', part: 'coat', issue: 'fleas', cap: 'Catch the fleas as they pop out. Tap them!',
+              line: 'Fleas! Tap each one as it pops out of the fur.', title: 'Catching fleas',
+              after: 'A flea comb catches the fleas it can reach, but more can hide in the fur. Flea drops keep them from coming back.' },
+      flea: { name: 'flea drops', part: 'neck', line: "Flea drops go on the back of the neck, where {name} can't lick them off. Drag them onto the glowing spot!", title: 'Flea prevention',
+              after: 'Monthly flea drops made for dogs keep fleas away. Always check that the label says it is for dogs.' },
     },
-    tub: 'Teeth, nails and ears are done! Into the tub, {name}!',
-    scrubbed: 'So many bubbles! A quick rinse, and out you get.',
-    dried: 'Nice and dry! One last thing before {name} goes to play.',
+    hints: { drops: "Drag the flea drops onto the glowing spot on the back of {name}'s neck." },
+    shower: 'Teeth and nails are done! Now for the shampoo.',
+    dry: 'Squeaky clean! Time to dry {name} off.',
+    fleas: 'Nice and dry! But wait, {name} is still itchy.',
     done: 'Dog shampoo, dog toothpaste, the right flea drops and a big chew toy. Now {name} has what they need!',
-    rubNeeded: 1400,                                    // canvas px of rubbing to fill the foam or dry the coat
   },
 
   retry: {
@@ -240,14 +260,15 @@ export const LEVEL2 = {
   },
 };
 
-// Level 3 (GAME_DESIGN.md section 7). Positions mirror WALK and PARK in tools/sprites.py. No pointer cues and no timed hints here.
+// Level 3 (GAME_DESIGN.md section 7). Positions mirror WALK, PARK and the Z_* constants in tools/sprites.py. The walk and the greeting have no
+// pointer cues or timed hints; the rest/water part of fetch has arrows, a task card and an idle hint.
 export const LEVEL3 = {
   drainPerSec: 0.45,
-  hintAfterMs: null,
+  hintAfterMs: 15000,                                 // only the rest/water part of fetch sets a hint; the walk and the greeting never do
   outro: 'l3_end',
 
   walk: {
-    layout: { width: 960, ground: 158, kidX: 56, hand: [35, -29], collar: [3, -25], slack: 26, tight: 38, gate: 868,
+    layout: { width: 960, ground: 158, kidX: 56, hand: [35, -29], collar: [1, -25], slack: 54, tight: 68, gate: 868,
               distractions: [['squirrel', 330, 140], ['sandwich', 560, 161], ['cat', 752, 105]] },
     speed: 22,                                          // world px per second while holding
     intro: "Hold down anywhere to walk. If {name} pulls, let go and stop. We only walk when the leash is loose.",
@@ -259,17 +280,40 @@ export const LEVEL3 = {
   },
 
   fetch: {
-    layout: { ground: 152, kidX: 80, dogX: 124, ball: [146, 150], shade: [4, 138, 84, 24], restX: 44, bowl: [262, 153], land: [168, 262] },
+    layout: { ground: 152, kidX: 60, dogX: 132, ball: [152, 150], shade: [4, 138, 84, 24], restX: 44, bowl: [262, 153],
+              landFrom: 160, landPerPull: 3.2, maxPull: 40,
+              // the three painted targets share the line the ball lands on: sheet size (w, h), centre (x, y), and how far off a landing may be
+              // and still count (tol = half the drawn width, so a hit is a ball that lands on the ring)
+              targets: [{ key: 'near', w: 56, h: 24, x: 184, y: 150, tol: 28 }, { key: 'mid', w: 46, h: 20, x: 236, y: 150, tol: 23 },
+                        { key: 'far', w: 36, h: 16, x: 280, y: 150, tol: 18 }],
+              fountain: [296, 120],
+              // the fill scene: where the bowl, the button and the nozzle are, how many water levels, which levels are right, levels per second
+              fill: { bowl: [128, 74], levels: 10, band: [6, 8], button: [60, 96], nozzle: [160, 52], rate: 2.6 } },
     tiredAfter: 4,                                      // fetches before the dog starts panting
-    intro: 'Drag the ball back and let go to throw it. Keep an eye on {name} while you play!',
+    intro: 'Hit the glowing target with the ball! Drag back to aim, then let go. Keep an eye on {name} while you play.',
+    cap: 'Hit the glowing target! Drag back to aim, then let go.',
+    hit: 'Bullseye! +10',
+    miss: 'Close! Aim for the glowing target.',
+    stop: 'Rest',
     tooSoon: '{name} still has lots of energy! Throw the ball a few more times.',
     shade: 'Good call! {name} was panting hard. A rest in the shade helps.',
     water: 'Fresh water helps {name} cool down.',
+    needWater: '{name} is resting. Now fill the coral bowl at the fountain.',
     needShade: 'Water helps! Now let {name} rest in the shade too.',
-    needWater: '{name} is resting. Now bring some water from the fountain.',
     flop: { title: 'Time for a rest!', fact: 'Panting hard and lying down mean your dog needs rest, shade and water now.' },
-    flopLine: '{name} is too hot to play. Tap the shady tree, then drag the water bowl to {name}.',
+    flopLine: '{name} is too hot to play. Tap the shady tree, then fill the coral bowl at the fountain.',
     tip: { title: 'Hot days', fact: "On hot days, walk in the morning or evening. Test the pavement with the back of your hand: if you can't hold it there for 7 seconds, it's too hot for paws." },
+    parkLine: "{name} is panting hard. That means it's time to rest. Let's go back to the park.",
+    tasks: { rest: 'Rest in the shade', bowl: 'Fill the bowl', drink: 'Give water' },
+    hints: { rest: 'Tap the shady tree so {name} can rest.', bowl: 'Drag the coral bowl to the fountain to fill it.', drink: 'Drag the full bowl to {name}.' },
+    fill: {
+      cap: 'Hold the button to fill the bowl to the green marks.',
+      under: 'Not enough water. Fill it up to the green marks. Try again!',
+      over: 'Too full! The water spilled. Fill it only up to the green marks.',
+      done: 'Just right! Now take the bowl to {name}.',
+      learn: 'A bowl filled just to the right level gives {name} plenty to drink and nothing spills.',
+      empty: 'The bowl is empty. Fill it at the fountain first!',
+    },
     done: '{name} is cool and happy again. Great job looking after them!',
   },
 

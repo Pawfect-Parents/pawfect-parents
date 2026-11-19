@@ -5,11 +5,14 @@ import { LEVEL1 } from '../content.js';
 import { Dog } from '../dog.js';
 import { art, cue, glow, heart, nine, text, touchable, Thought, W, WORLD, CURSOR } from '../ui.js';
 import { sfx } from '../sfx.js';
+import { music } from '../audio.js';
 
 const FLOOR = W(WORLD.groundY + 1);       // canvas y where floor props rest
 // The treat sits on the kitchen countertop (world y=101). The treat icon's bone ends 11px down its 16px frame.
 const TREAT = { x: W(296), y: W(101), originY: 11 / 16 };
 const PAD_HOME = { x: W(115), y: FLOOR };
+
+const SPOT_NAMES = { door: 'by the door', middle: 'in the middle of the room', bowl: 'next to the food bowl' };
 
 export class Level1 extends LevelBase {
   constructor() { super('Level1'); }
@@ -21,6 +24,7 @@ export class Level1 extends LevelBase {
     this.dog = new Dog(this, this.coat, 300);
     this.thought = new Thought(this, this.dog.sprite);
     this.setupUi();
+    music.play('home');
     this.startTask(this.entry.task ?? 'snack');
   }
 
@@ -85,12 +89,14 @@ export class Level1 extends LevelBase {
         this.bowl.setTexture('bowl_empty');
         this.dog.play('wag'); sfx.play('wag');
         heart(this, this.dog.x, this.dog.sprite.y - 70);
+        this.did(`Chose the ${pick.label.toLowerCase()}`);
         this.gain(20);
         await this.card('good', pick.fact); if (!this.alive(run)) return;
         r++; missed = false;
       } else {
         this.dog.play('refuse');
         this.thought.show('tummy');
+        this.did(`Chose the ${pick.label.toLowerCase()}`);
         this.gain(-5);
         await this.wait(1000); if (!this.alive(run)) return;
         await this.card('bad', pick.fact); if (!this.alive(run)) return;
@@ -167,6 +173,7 @@ export class Level1 extends LevelBase {
       if (spot.dist > W(30) || pad.y < W(WORLD.floorY)) { goHome(); continue; }
       this.progress();
       pad.setPosition(W(WORLD.spots[spot.id]), FLOOR);
+      this.did(`Put the pad ${SPOT_NAMES[spot.id]}`);
       if (spot.correct) {
         this.gain(20);
         await this.card('good', spot.fact); if (!this.alive(run)) return;
@@ -193,6 +200,7 @@ export class Level1 extends LevelBase {
       const result = await this.pottyRound(pad, P.cueWindowMs, run); if (!this.alive(run)) return;
 
       if (result === 'rewarded') {
+        this.did('Gave the treat right away');
         this.gain(20);
         if (!await this.card('good', P.reward.fact, P.reward.title)) await this.say(P.reward.again);   // the lesson once, then a short line
         if (!this.alive(run)) return;
@@ -219,6 +227,7 @@ export class Level1 extends LevelBase {
     await this.wait(1500); if (!this.alive(run)) return false;
     this.dog.play('idle');
     const o = await this.ask(A.question, A.choices); if (!this.alive(run)) return false;
+    this.did(`Chose to ${o.label.toLowerCase()}`);
     this.gain(o.delta);
     if (o.id === 'scold') this.dog.play('cower');
     await this.card(o.delta > 0 ? 'good' : 'bad', o.fact); if (!this.alive(run)) return false;

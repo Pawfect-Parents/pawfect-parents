@@ -7,8 +7,10 @@ import { Level2 } from './scenes/Level2.js';
 import { LevelComplete, Finale } from './scenes/LevelComplete.js';
 import { Level3 } from './scenes/Level3.js';
 import { LevelSelect } from './scenes/LevelSelect.js';
+import { Passport } from './scenes/Passport.js';
 import { view, refit, WORLD_W, WORLD_H } from './view.js';
 import { sfx } from './sfx.js';
+import { music } from './audio.js';
 
 // Text must be measured with the real font, so wait for Pixelify Sans before Phaser starts.
 await Promise.all([
@@ -25,8 +27,10 @@ const game = new Phaser.Game({
   pixelArt: true,
   backgroundColor: '#FFF4E0',
   scale: { mode: Phaser.Scale.NONE, zoom: 1 / view.dpr },
-  scene: [Boot, Preload, Title, LevelSelect, DogSetup, Cutscene, Level1, Level2, Level3, LevelComplete, Finale],
+  scene: [Boot, Preload, Title, LevelSelect, DogSetup, Cutscene, Level1, Level2, Level3, LevelComplete, Finale, Passport],
 });
+sfx.attach(game);
+music.attach(game);
 // A phone held upright gets a "turn your phone" screen, and the game loop sleeps until it is turned.
 const rotate = document.getElementById('rotate'), coarse = matchMedia('(pointer: coarse)');
 let asleep = false;

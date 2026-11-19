@@ -64,6 +64,13 @@ GROUP_INFO = {
         'by while the player holds, with the kid on a loose or tight leash and three distractions. The park has a shady tree, a fountain and a '
         'water bowl for fetch. Sam is the new friend who asks to pet the dog (sprites, a portrait and a hand to drag). Also: three story panels, '
         'the finale album spread, an open Level 3 card, ten icons, a hover frame for places that are not sprites, and close-up circles for Level 2.', set()),
+    12: ('Level 2 &amp; 3 rework: close-ups, targets, fountain &amp; a new adult dog',
+        'Group 12 (for approval). 1) The adult dog is redesigned so the head and body are one connected dog (neck, deep chest, collar, longer legs), '
+        'in the same three coats, and it now appears in the walk, the park and the story panels. 2) Bath time becomes six mini-games: brush the '
+        'teeth and clip the nails in zoomed-in views, then lather, rinse and towel the whole dog (bubbles pop up wherever you rub), and whack-a-mole the '
+        'fleas with a comb. The ear cleaner is gone and the shelf has three boards. 3) Fetch becomes hit-the-target on a '
+        'lawn with three targets. 4) Water: a coral bowl, a fountain close-up, and a bowl you fill to the green marks (too little or too much means retry). '
+        'Cue arrows help during the rest and water part. The spot-the-difference close-ups are removed, so no new art for it.', set()),
 }
 
 

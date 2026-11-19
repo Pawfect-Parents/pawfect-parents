@@ -3,6 +3,8 @@ import { art, button, nine, text, touchable, COATS } from '../ui.js';
 import { DOG_NAMES } from '../content.js';
 import { sfx } from '../sfx.js';
 import { load, save } from '../save.js';
+import { music } from '../audio.js';
+import { clearAll } from '../passport.js';
 
 const MAX_NAME = 10;
 const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
@@ -20,6 +22,7 @@ export class DogSetup extends GameScene {
     this.name = saved.name;
     this.input.once('pointerdown', () => sfx.unlock());
 
+    music.play('menu');
     art(this, 0, 0, 'title_bg');
     text(this, 320, 36, 'Meet your new puppy!', 20).setOrigin(0.5, 0);
     this.pup = this.add.sprite(320, 308, `puppy_${this.coat}_wag`).setOrigin(0.5, 1).setScale(2);
@@ -95,6 +98,7 @@ export class DogSetup extends GameScene {
 
   adopt() {
     const name = this.name.trim() || Phaser.Utils.Array.GetRandom(DOG_NAMES);
+    if (load().name !== name || !load().adopted) clearAll();                    // a new dog starts a new passport
     save({ name, coat: this.coat, adopted: true });
     sfx.play('bark');
     const next = this.next ?? { scene: 'Cutscene', data: { key: 'l1_home', next: { scene: 'Level1', data: {} } } };

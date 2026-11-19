@@ -118,6 +118,37 @@ export function factCard(scene, kind, body, title = 'Did you know?') {
   });
 }
 
+// "Found it!" card with a zoomed-in comparison: two photos side by side (the healthy dog and yours), the difference circled in both,
+// and the vet's message under them. pics: [{ key, label, hit: [x, y, w, h] }] where `hit` is the difference in the photo's own art pixels.
+// Each photo is cropped to a 120x70 art-pixel window centred on the difference. Resolves when OK is pressed.
+export function compareCard(scene, { title = 'Found it!', pics, body }) {
+  return new Promise(resolve => {
+    const CW = 120, CH = 70, PW = CW * 2, PH = CH * 2, W = 560, X = 40, PAD = 16;
+    const c = scene.add.container(0, 0).setDepth(300);
+    c.add(blocker(scene, 0.35));
+    const bodyT = text(scene, 0, 0, body, 14, { wrap: W - 2 * PAD });
+    const photoY0 = PAD + 32 + 8 + 20;
+    let h = photoY0 + PH + 10 + Math.ceil(bodyT.height) + 10 + 28 + PAD;
+    h += h % 2;
+    const y = Math.round((360 - h) / 4) * 2;
+    c.add(nine(scene, X, y, 'card_good', W, h, 6));
+    c.add(art(scene, X + PAD, y + PAD, 'icon_check'));
+    c.add(text(scene, X + PAD + 40, y + PAD + 6, title, 18, { color: '#6FA07E', bold: true }));
+    pics.forEach((p, i) => {
+      const px = X + PAD + i * (PW + (W - 2 * PAD - 2 * PW)), py = y + photoY0;
+      const [hx, hy, hw, hh] = p.hit, cy = Phaser.Math.Clamp(Math.round(hy + hh / 2 - CH / 2), 0, 110 - CH);
+      c.add(text(scene, px + PW / 2, py - 20, p.label, 14, { bold: true }).setOrigin(0.5, 0));
+      c.add(scene.add.image(px, py - cy * 2, p.key).setOrigin(0).setScale(2).setCrop(0, cy, CW, CH));
+      const ry = hy - 3, rh = hh + 6, top = Math.max(0, cy - ry), vis = Math.min(rh, cy + CH - ry) - top;
+      if (vis > 0) c.add(scene.add.image(px + (hx - 3) * 2, py + (ry - cy) * 2, p.ring).setOrigin(0).setScale(2).setCrop(0, top, hw + 6, vis));
+    });
+    c.add(bodyT.setPosition(X + PAD, y + photoY0 + PH + 10));
+    c.add(button(scene, X + (W - 80) / 2, y + h - PAD - 28, 80, 28, 'OK!', () => { c.destroy(); resolve(); }, { size: 15 }));
+    c.setAlpha(0);
+    scene.tweens.add({ targets: c, alpha: 1, duration: 150 });
+  });
+}
+
 // Two or more choice buttons (icon + label), stacked above the dialogue box. Resolves with the chosen option.
 // side: the question sits on a card top-left and the buttons top-right, so the bottom of the screen (the dog) stays in view.
 export function choice(scene, options, { side = null } = {}) {
@@ -130,8 +161,16 @@ export function choice(scene, options, { side = null } = {}) {
       const t = text(scene, 26, 62, side, 16, { wrap: 236 });
       c.add([nine(scene, 8, 48, 'card_info', 272, Math.ceil((t.height + 28) / 2) * 2, 6), t]);
     }
+    const fit = label => {                                            // the biggest size (15 down to 11) whose text still fits beside the icon
+      for (const size of [15, 14, 13, 12, 11]) {
+        const t = text(scene, 0, 0, label, size), w = t.width;
+        t.destroy();
+        if (w <= bw - 50 - 10) return size;
+      }
+      return 11;
+    };
     options.forEach((o, i) => c.add(button(scene, x, top + i * (bh + gap), bw, bh, o.label,
-      () => { c.destroy(); resolve(o); }, { kind: 'cream', icon: o.icon, size: 15 })));
+      () => { c.destroy(); resolve(o); }, { kind: 'cream', icon: o.icon, size: fit(o.label) })));
   });
 }
 
@@ -213,19 +252,21 @@ export function cue(scene, x, y) {
 // The ghost-hand demo (asset group 8): over a dimmed scene, a hand taps, drags, holds or rubs on a loop with a caption, until
 // "Got it!". steps: { tap: [x, y] } | { drag: [[x1, y1], [x2, y2]], carry: textureKey, arc: px } | { hold: [x, y], ms } | { rub: [[x1, y1], [x2, y2]] }
 const HAND_TIP = [7.5 / 18, 1.5 / 22];
-export function demo(scene, { caption, steps }) {
+export function demo(scene, { caption, steps, btn = [440, 296] }) {
   return new Promise(resolve => {
     const c = scene.add.container(0, 0).setDepth(295);
     let alive = true;
     c.add(blocker(scene, 0.45));
-    c.add(nine(scene, 104, 52, 'card_info', 432, 44, 6));
+    const cap = text(scene, 152, 64, caption, 16, { wrap: 372 }).setOrigin(0, 0);
+    const ch = Math.max(44, Math.ceil((cap.height + 26) / 2) * 2);                       // the card grows with a two-line caption
+    c.add(nine(scene, 104, 52, 'card_info', 432, ch, 6));
     c.add(art(scene, 114, 58, 'icon_bulb'));
-    c.add(text(scene, 152, 64, caption, 16, { wrap: 372 }).setOrigin(0, 0));
+    c.add(cap);
     const layer = scene.add.container(0, 0);
     c.add(layer);
     const hand = scene.add.sprite(320, 200, 'hand', 0).setOrigin(...HAND_TIP).setScale(2);
     c.add(hand);
-    c.add(button(scene, 440, 296, 112, 32, 'Got it!', () => { alive = false; c.destroy(); resolve(); }, { size: 17 }));
+    c.add(button(scene, btn[0], btn[1], 112, 32, 'Got it!', () => { alive = false; c.destroy(); resolve(); }, { size: 17 }));
     const sleep = ms => new Promise(r => scene.time.delayedCall(ms, r));
     const move = (x, y, ms) => new Promise(r => scene.tweens.add({ targets: hand, x, y, duration: ms, ease: 'Sine.easeInOut', onComplete: r }));
     const ring = (x, y) => {
@@ -281,7 +322,7 @@ export function demo(scene, { caption, steps }) {
 
 // HUD: meter (heart, frame, fill), dog name, task card, ? (replay the demo) and pause.
 export class Hud {
-  constructor(scene, meter, { name, onPause, onHelp }) {
+  constructor(scene, meter, { name, onPause, onHelp, onPassport }) {
     this.scene = scene; this.meter = meter; this.shown = meter.value;
     const d = 100;
     this.heart = art(scene, 21, 20, 'meter_heart', 0.5, 0.5).setDepth(d);
@@ -292,6 +333,7 @@ export class Hud {
     this.taskIcon = art(scene, 370, 6, 'icon_bowl').setDepth(d);
     this.taskText = text(scene, 406, 13, '', 14).setDepth(d);
     this.help = scene.add.container(0, 0, [button(scene, 564, 6, 32, 32, '', onHelp, { kind: 'cream' }), art(scene, 564, 6, 'icon_help')]).setDepth(d);
+    if (onPassport) scene.add.container(0, 0, [button(scene, 324, 6, 32, 32, '', onPassport, { kind: 'cream' }), art(scene, 324, 6, 'icon_passport')]).setDepth(d);   // the passport, always one tap away
     button(scene, 604, 6, 32, 32, '', onPause, { kind: 'cream' }).setDepth(d);
     art(scene, 604, 6, 'icon_pause').setDepth(d + 1);
   }

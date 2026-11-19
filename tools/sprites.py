@@ -171,7 +171,7 @@ def draw_dog(d, *, legs=(0, 0, 0, 0), lift=(0, 0, 0, 0), tail=45, head=(0, 0), e
     tx, ty = d['tail']
     ty += body_dy
     if pose == 'lie':
-        tx, ty = int(bx - brx + 2), g - 5                       # tail grows from the rump, resting on the ground
+        tx, ty = int(bx - brx + 2) + d.get('lie_tail_dx', 0), g - 5 - d.get('lie_tail_dy', 0)   # tail grows from the rump, resting on the ground
     if pose == 'sit':
         tx, ty = tx + 3, g - 1
     a = math.radians(tail)
@@ -180,19 +180,27 @@ def draw_dog(d, *, legs=(0, 0, 0, 0), lift=(0, 0, 0, 0), tail=45, head=(0, 0), e
         ang = a + 0.5 * t * (1 if tail >= 0 else -1)
         px = tx - i * math.cos(ang) * 0.9
         py = ty - i * math.sin(ang) * 0.9
-        c.rect(round(px) - 1, round(py) - 1, 2, 2, 'A' if i < d['tail_len'] - 1 else 'C')
+        tw = d.get('tail_w', 2)
+        c.rect(round(px) - 1, round(py) - 1, tw, tw, 'A' if i < d['tail_len'] - 1 else 'C')
 
     # legs: far legs in shade, near legs in base, white socks
     def leg(x, lifted, col):
         top = d['leg_top'] + body_dy
         bottom = g - lifted
-        c.rect(x, top, 3, bottom - top, col)
-        c.rect(x, bottom - 1, 3, 2, 'C')
+        lw = d.get('leg_w', 3)
+        c.rect(x, top, lw, bottom - top, col)
+        c.rect(x, bottom - 1, lw, 2, 'C')
 
     lb, lf = d['legs_back'], d['legs_front']
-    if pose == 'sit':
-        u = d['w'] / 32
-        c.ellipse(lb[1] + 2, g - 4 * u, 6 * u, 5 * u, 'A', shade='B')   # folded haunch
+    if pose == 'sit' and 'sit' in d:                                # grown-up dog: a proper haunch and a back paw
+        hx_, hy_, hrx, hry = d['sit']['haunch']
+        c.ellipse(hx_, hy_, hrx, hry, 'A', shade='B')
+        c.rect(hx_ - 2, g - 1, 11, 2, 'C')
+        for i, x in enumerate(lf):
+            leg(x + legs[2 + i], 0, 'B' if i == 0 else 'A')
+    elif pose == 'sit':
+        u = d.get('sit_u', d['w'] / 32)
+        c.ellipse(lb[1] + 2, g - (5 if 'sit_u' in d else 4) * u, 6 * u, 5 * u, 'A', shade='B')   # folded haunch
         c.rect(lb[1] + 3, g - 1, int(5 * u), 2, 'C')                    # back paw
         for i, x in enumerate(lf):
             leg(x + legs[2 + i], 0, 'B' if i == 0 else 'A')
@@ -207,13 +215,17 @@ def draw_dog(d, *, legs=(0, 0, 0, 0), lift=(0, 0, 0, 0), tail=45, head=(0, 0), e
             leg(x + legs[2 + i], lift[2 + i], 'B' if i == 0 else 'A')
 
     # body
-    if pose == 'sit':                                             # upright chest + back sloping down to the haunch, no hump
-        u = d['w'] / 32
+    if pose == 'sit' and 'sit' in d:
+        bk, ch = d['sit']['back'], d['sit']['chest']
+        c.ellipse(*bk, 'A', shade='B')
+        c.ellipse(*ch, 'A', shade='B')
+    elif pose == 'sit':                                           # upright chest + back sloping down to the haunch, no hump
+        u = d.get('sit_u', d['w'] / 32)
         cxs = d['head'][0] - 5 * u
         c.ellipse((cxs + lb[1] + 2) / 2, g - 9 * u, 7 * u, 8 * u, 'A', shade='B')
         c.ellipse(cxs, g - 10 * u, 5.5 * u, 9 * u, 'A', shade='B', light='C')
     elif pose == 'lie':
-        c.ellipse(bx, g - 3, brx + 1, 3.6, 'A', shade='B', light='C')
+        c.ellipse(bx, g - 3, brx + 1, d.get('lie_ry', 3.6), 'A', shade='B', light='C')
     else:
         c.ellipse(bx, by + body_dy, brx, bry, 'A', shade='B', light='C')
 
@@ -227,28 +239,47 @@ def draw_dog(d, *, legs=(0, 0, 0, 0), lift=(0, 0, 0, 0), tail=45, head=(0, 0), e
 
     # head group
     hx, hy, hr = d['head']
-    hx += head[0]
-    hy += head[1] + body_dy
+    lie = pose == 'lie'
+    hx += head[0] + (d.get('lie_dx', 0) if lie else 0)
+    hy += head[1] + body_dy + (d.get('lie_drop', 0) if lie else 0)
+    if 'chest' in d and pose not in ('lie', 'sit'):               # grown-up dog: a deep chest that rises up to the head (no neck)
+        c.ellipse(d['chest'][0], d['chest'][1] + body_dy, d['chest'][2], d['chest'][3], 'A')
+    if 'neck' in d:
+        ax, ay, nr = d['neck']
+        if pose == 'lie':
+            ax, ay = bx + brx - 5, g - 7
+        elif pose == 'sit':
+            ax, ay = d['sit']['chest'][0], d['sit']['chest'][1] - 4
+        else:
+            ay += body_dy
+        for k in range(9):
+            t = k / 8
+            c.ellipse(ax + (hx - ax) * t, ay + (hy + 2 - ay) * t, nr, nr, 'A')
     sx, sy, srx, sry = d['snout']
-    sx += head[0]
-    sy += head[1] + body_dy
+    sx += head[0] + (d.get('lie_dx', 0) if lie else 0)
+    sy += head[1] + body_dy + (d.get('lie_drop', 0) if lie else 0)
     c.ellipse(hx, hy, hr, hr, 'A', shade=None, light='C')
     c.ellipse(sx, sy, srx, sry, 'C')
     # collar band where head meets body
     cx = d['collar_x'] + head[0] // 2
     cy0 = int(hy + hr * 0.55)
-    c.recolor_filled(cx, cy0, 2, 3, 'R')
-    c.put(cx + 1, cy0 + 3, 'Y')                                   # tag
+    cw, ch_ = d.get('collar', (2, 3))
+    if 'neck' in d:                                               # on the middle of the neck, wherever the head is
+        cx, cy0 = round(ax + (hx - ax) * 0.5) - 1, round(ay + (hy + 2 - ay) * 0.5) - 3
+    c.recolor_filled(cx, cy0, cw, ch_, 'R')
+    c.put(cx + 1, cy0 + ch_, 'Y')                                 # tag
     # ear (floppy, darker), drawn over head
     ex, ey, erx, ery = d['ear']
-    c.ellipse(ex + head[0] + ear[0], ey + head[1] + body_dy + ear[1], erx, ery, 'B')
+    c.ellipse(ex + head[0] + ear[0] + (d.get('lie_dx', 0) if lie else 0), ey + head[1] + body_dy + ear[1] + (d.get('lie_drop', 0) if lie else 0), erx, ery, 'B')
     # nose
     nx, ny = int(sx + srx) - 1, int(sy - sry) + 1
     c.rect(nx - 1, ny, 2, 2, 'k')
     # eye
-    exx, eyy = int(hx + 1), int(hy - 1)
+    eo = d.get('eye_off', (1, -1))
+    exx, eyy = int(hx + eo[0]), int(hy + eo[1])
     if eyes == 'open':
-        c.rect(exx, eyy, 2, 2, 'k')
+        es = d.get('eye', 2)
+        c.rect(exx, eyy, es, es, 'k')
         c.put(exx + 1, eyy, 'w')
     elif eyes == 'happy':
         c.put(exx - 1, eyy + 1, 'k'); c.put(exx, eyy, 'k'); c.put(exx + 1, eyy, 'k'); c.put(exx + 2, eyy + 1, 'k')
@@ -1468,9 +1499,11 @@ def keyboard_mockups():
 
 # ---------------------------------------------------------------- group 6: Level 2, the vet clinic
 # Characters first (young-dog poses, adult dog, vet), then icons, then the clinic scene, close-ups and cutscene panels.
-ADULT = dict(w=48, h=48, body=(19, 31, 13, 7), head=(34, 18, 8), snout=(41, 22, 5, 3),
-             ear=(28, 18, 3, 6), legs_back=(10, 14), legs_front=(25, 30), leg_top=34, ground=46,
-             tail=(7, 26), tail_len=10, collar_x=26)
+# The adult is the approved young dog scaled up 1.25x (same shapes, no extras): that is what keeps it free of bulges and humps.
+ADULT = dict(w=54, h=50, body=(20, 32.5, 13.75, 7.5), head=(35, 20, 8.1), snout=(42.5, 24.35, 5, 3.1),
+             ear=(29.4, 20, 3, 6.25), legs_back=(10, 15), legs_front=(26, 31), leg_top=35, ground=48,
+             tail=(11, 27.5), tail_len=11, tail_w=3, leg_w=4, collar_x=27, collar=(3, 5), eye=3, lie_ry=3.8, lie_drop=9, lie_dx=-4, sit_u=1.4, lie_tail_dx=5, lie_tail_dy=3)
+ADULT_W, ADULT_H = ADULT['w'], ADULT['h']
 
 
 def young_anims_l2():
@@ -1486,7 +1519,7 @@ def young_anims_l2():
 def adult_anims():
     D = lambda **kw: draw_dog(ADULT, **kw)
     return {'idle': [D(tail=45), D(tail=50), D(tail=50, eyes='closed'), D(tail=45)],
-            'wag': [D(tail=t, eyes='happy', mouth='open') for t in (55, 85, 110, 85)]}
+            'wag': [D(tail=t, eyes='happy', mouth='open') for t in (55, 75, 92, 75)]}      # never swung over the back: that reads as a hump
 
 
 def draw_vet(mouth='closed', blink=False):
@@ -1975,7 +2008,7 @@ def l2_mockups():
     pface = crop(parent_frames()['talk'][1], 11, 5, 26, 26)
     vface = crop(vet_frames()['talk'][1], 11, 5, 26, 26)
     growth = [('assets/bg/living_room.png', 0, -60, 2), ('@rect', 0, 0, 640, 30, '#D7C4EC'), ('@rect', 0, 292, 640, 68, '#D7C4EC'),
-              ('assets/sprites/young_caramel_sit.png', 210, 190, 2), ('assets/sprites/adult_caramel_wag.png', 330, 168, 2),
+              ('assets/sprites/young_caramel_sit.png', 210, 190, 2), ('assets/sprites/adult_caramel_wag.png', 320, 160, 2),
               ('@canvas', icon('star'), 300, 190, 2), ('@canvas', icon('star'), 440, 150, 2), ('@canvas', icon('star'), 196, 186, 2),
               ('@canvas', nine(sp, 300, 26, 5), 20, 302, 2), t(36, 316, 560, "Look how big Biscuit is now! You're doing a great job.", 16, '#5A3E36', 'left')]
     return [('The clinic: start of the check-up (arrow on the first spot only)', W2, clinic),
@@ -2596,7 +2629,7 @@ def tray_item(name, side):
 TRAY = ('toothpaste', 'shampoo', 'flea', 'toy', 'brush')
 DIFFS = ('nails', 'ears', 'teeth', 'fleas', 'toothpaste', 'shampoo', 'flea', 'toy')     # the 8 to find
 # Spot-the-difference layout, world px. Mirrored by LEVEL2.spot in src/content.js.
-SPOT = dict(frames=(6, 164), top=28, w=150, h=144, dog_dx=37, dog_feet=114, item_xs=(20, 46, 74, 102, 130), item_bottom=162)
+SPOT = dict(frames=(6, 164), top=28, w=150, h=144, dog_dx=37, dog_feet=114, item_xs=(20, 46, 74, 102, 130), item_bottom=152, label_y=154)
 
 
 def draw_spot_bg():
@@ -2612,7 +2645,7 @@ def draw_spot_bg():
         box(c, fx + 45, SPOT['top'] + 1, 60, 14, 'Y'); c.rect(fx + 46, SPOT['top'] + 12, 58, 2, 'y')   # name plate (words drawn in game)
         f = SPOT['dog_feet']
         box(c, fx + 26, f - 2, 98, 6, 'M'); c.rect(fx + 27, f + 2, 96, 1, 'm')        # the mat the dog stands on
-        box(c, fx + 8, 132, SPOT['w'] - 16, 34, 'E'); c.rect(fx + 9, 160, SPOT['w'] - 18, 5, 'P')   # tray
+        box(c, fx + 8, 122, SPOT['w'] - 16, 44, 'E'); c.rect(fx + 9, 153, SPOT['w'] - 18, 12, 'P'); c.rect(fx + 9, 153, SPOT['w'] - 18, 1, 'p')   # tray: the products stand on a pink strip that holds their names
     return c
 
 
@@ -2842,7 +2875,7 @@ COAT_PARTS = ('teeth', 'coat', 'paws', 'ears', 'eyes', 'tail', 'toy')   # the to
 
 
 # ---- bath time: the bathroom, the tub (its front is a layer over the dog), the shelf of care things, foam
-BATH = dict(mat_x=172, mat_feet=130, tub_x=62, tub_feet=112, shelf_x=(270, 294), boards=(56, 94))   # mirrored in LEVEL2.bath
+BATH = dict(mat_x=172, mat_feet=130, tub_x=62, tub_feet=112, shelf_x=(264, 293), boards=(46, 78, 110))   # mirrored in LEVEL2.bath
 
 
 def draw_bath_bg():
@@ -2858,8 +2891,8 @@ def draw_bath_bg():
     box(c, 166, 128, 86, 7, 'M')                                                  # bath mat
     for x in range(170, 250, 8):
         c.rect(x, 129, 2, 5, 'm')
-    box(c, 262, 56, 52, 4, 'D'); box(c, 262, 94, 52, 4, 'D')                     # shelf boards
-    c.rect(264, 60, 2, 6, 'd'); c.rect(310, 60, 2, 6, 'd'); c.rect(264, 98, 2, 6, 'd'); c.rect(310, 98, 2, 6, 'd')
+    for by in BATH['boards']:                                                    # shelf boards, two things on each
+        box(c, 258, by, 60, 4, 'D'); c.rect(260, by + 4, 2, 5, 'd'); c.rect(314, by + 4, 2, 5, 'd')
     box(c, 200, 24, 40, 30, 'W'); box(c, 204, 28, 32, 22, 'S'); c.rect(206, 30, 8, 1, 'w')   # little mirror
     paste(c, rubber_duck(), 152, 84)
     return c
@@ -2894,10 +2927,12 @@ def care_item(name):
         c.rect(1, 3, 9, 3, 'R'); c.rect(1, 8, 9, 3, 'R'); c.rect(9, 4, 4, 6, 'E'); c.rect(13, 5, 5, 4, 'E'); c.rect(14, 7, 4, 1, 'K')
         c.put(10, 7, 'K')
         return c.outline()
-    if name == 'ear':                                                           # ear cleaner (dog)
-        c = Canvas(12, 20)
-        c.rect(2, 6, 8, 13, 'Y'); c.rect(8, 6, 2, 13, 'y'); c.rect(4, 2, 4, 4, 'W'); c.rect(5, 0, 2, 2, 'W')
-        c.rect(3, 9, 6, 6, 'W'); c.pattern(4, 10, ['.dd.', 'd..d', 'd.d.', '.d..'])
+    if name == 'comb':                                                          # flea comb
+        c = Canvas(22, 10)
+        c.rect(1, 2, 12, 6, 'W'); c.rect(1, 2, 12, 1, 'E')
+        for x in range(2, 13, 2):
+            c.rect(x, 7, 1, 3, 'K')
+        c.rect(13, 3, 8, 4, 'D'); c.rect(13, 6, 8, 1, 'd')
         return c.outline()
     if name == 'towel':
         c = Canvas(24, 14)
@@ -2908,7 +2943,7 @@ def care_item(name):
     return tray_item({'shampoo': 'shampoo', 'flea': 'flea'}[name], 'dog')
 
 
-CARE = ('toothbrush', 'clippers', 'ear', 'shampoo', 'towel', 'flea')          # shelf order (top board: 3, bottom board: 3)
+CARE = ('toothbrush', 'clippers', 'shampoo', 'towel', 'comb', 'flea')          # shelf order (three boards, two things each)
 
 
 def foam_frames():
@@ -2933,13 +2968,11 @@ def group10():
     out, S_, U = {}, 'assets/sprites/', 'assets/ui/'
     out['assets/bg/spot_bg.png'] = ([draw_spot_bg()], None, {'section': 'bg', 'anim': 'spot'})
     out['assets/bg/bath_bg.png'] = ([draw_bath_bg()], None, {'section': 'bg', 'anim': 'bath'})
-    out['assets/bg/bath_tub_front.png'] = ([draw_tub_front()], None, {'section': 'bg', 'anim': 'tub front'})
     d = 'The big young dog (both tasks): healthy, plus one layer per problem'
     for coat, cols in COATS.items():
         out[S_ + f'big_{coat}.png'] = ([big_dog(), big_dog('closed')], cols, {'section': d, 'anim': 'healthy dog', 'coat': coat, 'note': 'Open eyes, then a happy blink'})
     for n in ISSUES:
         out[S_ + f'issue_{n}.png'] = ([issue(n)], None, {'section': d, 'anim': f'problem: {n}', 'note': 'Drawn over the dog until it is cared for'})
-    out[S_ + 'foam.png'] = (foam_frames(), None, {'section': d, 'anim': 'shampoo foam', 'note': 'Grows as the player scrubs'})
     p = 'Tappable parts: the hover ring (the shape itself is used for taps)'
     for part in BODY_PARTS + ('neck',):
         out[S_ + f'part_{part}.png'] = ([part_mask(part)], None, {'section': 'bg', 'anim': part})
@@ -2948,22 +2981,22 @@ def group10():
     for name in TRAY:
         for side in (('dog',) if name == 'brush' else ('dog', 'home')):
             out[S_ + f'tray_{name}_{side}.png'] = ([tray_item(name, side)], None, {'section': t, 'anim': f'{name} ({side})', 'note': 'Same in both (decoy)' if name == 'brush' else ''})
-    cu = 'Close-ups (tap a part to compare both)'
+    cu = 'Comparison photos (shown in the Spot the Difference "Found it!" card): healthy vs yours'
     for part, (h, y) in CLOSEUPS10.items():
+        if part not in CU_HITS:
+            continue                                                                  # the decoys (eyes, tail, brush) have no photo
         for side, fn in (('healthy', h), ('yours', y)):
-            if fn is None:
-                continue
             if part in COAT_PARTS:
                 art = fn()
                 for coat, cols in COATS.items():
-                    out[f'assets/screens/cu_{part}_{side}_{coat}.png'] = ([art], cols, {'section': 'bg', 'anim': part})
+                    out[f'assets/screens/cu_{part}_{side}_{coat}.png'] = ([art], cols, {'section': cu, 'anim': f'{part} ({side})', 'coat': coat})
             else:
-                out[f'assets/screens/cu_{part}_{side}.png'] = ([fn()], None, {'section': 'bg', 'anim': part})
+                out[f'assets/screens/cu_{part}_{side}.png'] = ([fn()], None, {'section': cu, 'anim': f'{part} ({side})'})
     b = 'Bath time: the care things on the shelf'
     for name in CARE:
         if name not in ('shampoo', 'flea'):
             out[S_ + f'care_{name}.png'] = ([care_item(name)], None, {'section': b, 'anim': name, 'note': {'toothbrush': 'Dog toothbrush + dog toothpaste → teeth',
-                'clippers': 'Nail clippers → paws', 'ear': 'Ear cleaner → ears', 'towel': 'Towel → rub dry'}[name]})
+                'clippers': 'Nail clippers → paws', 'comb': 'Flea comb → coat (the flea game)', 'towel': 'Towel → rub dry'}[name]})
     out[U + 'icon_bath.png'] = ([icon('bath')], None, {'section': b, 'anim': 'bath icon', 'note': 'Album skill "Grooming", task card'})
     return out
 
@@ -3010,8 +3043,8 @@ def g10_mockups():
         items.append(('@canvas', draw_tub_front(), 0, 0, 2))
         for i, name in enumerate(CARE):
             cv = care_item(name)
-            bx = BATH['shelf_x'][0] + (i % 3) * 16 - 4
-            items.append(('@canvas', cv, bx * 2, (BATH['boards'][i // 3] - cv.h) * 2, 2))
+            bx = BATH['shelf_x'][i % 2]
+            items.append(('@canvas', cv, bx * 2, (BATH['boards'][i // 2] - cv.h) * 2, 2))
         return items + hud8(40, 'Biscuit', 'bath', 'Bath time  2 of 2')
 
     start = bath() + [('@canvas', part_ring('teeth'), BATH['mat_x'] * 2, (BATH['mat_feet'] - BIG_GROUND) * 2, 2),
@@ -3205,7 +3238,7 @@ def thumb_park():
     for j in range(dog.h):
         for i in range(dog.w):
             if dog.px[j][i]:
-                c.put(28 + i, 6 + j, 'l')
+                c.put(10 + i, 2 + j, 'l')
     for y in range(56):
         for x in range(80):
             if x % 2 == 0 and y % 2 == 0 and c.px[y][x] != 'l':
@@ -3379,8 +3412,8 @@ def adult_anims_l3():
         'rest': [D(pose='lie', head=(1, 8), tail=-5, eyes='closed', ear=(0, 2)), D(pose='lie', head=(1, 8), tail=5, eyes='closed', ear=(0, 2))],
         'drink': [D(head=(3, 9), tail=60, eyes='closed', mouth='eat'), D(head=(3, 10), tail=75, eyes='closed')],
         'sit': [D(pose='sit', tail=15), D(pose='sit', tail=25, eyes='closed')],
-        'lunge': [D(legs=(2, 2, 4, 4), lift=(0, 0, 2, 3), head=(3, -2), tail=70, mouth='open', ear=(1, -1)),
-                  D(legs=(2, 2, 4, 4), lift=(0, 0, 3, 2), head=(3, -1), tail=85, mouth='open', ear=(1, -1))],
+        'lunge': [D(legs=(2, 2, 4, 4), lift=(0, 0, 2, 3), head=(1, 0), tail=70, mouth='open'),
+                  D(legs=(2, 2, 4, 4), lift=(0, 0, 3, 2), head=(1, -1), tail=85, mouth='open')],
         'sniff': [D(head=(2, 7), tail=30, ear=(0, 1)), D(head=(2, 8), tail=35, ear=(0, 1))],
         'nervous': [D(head=(-1, 3), eyes='sad', **stress), D(head=(-2, 3), eyes='sad', **stress)],
         'stress': [D(head=(-1, 2), eyes='whale', **stress), D(head=(-1, 2), eyes='whale', mouth='lick', **stress),
@@ -3392,7 +3425,7 @@ def adult_anims_l3():
 
 # ---- the walk to the park (a 960-wide street that scrolls; the kid holds the leash)
 KID_H = 62                                                                    # kid sprites are cropped so the feet sit on the bottom
-WALK = dict(w=960, ground=158, kid_x=56, hand=(35, -29), collar=(3, -25), slack=26, tight=38, gate=868,
+WALK = dict(w=960, ground=158, kid_x=56, hand=(35, -29), collar=(1, -25), slack=54, tight=68, gate=868,
             distractions=(('squirrel', 330, 140), ('sandwich', 560, 161), ('cat', 752, 105)))   # mirrored in LEVEL3.walk
 
 
@@ -3575,9 +3608,10 @@ def fountain():
 
 
 def water_bowl(full):
+    """The park bowl, now coral so it stands out from the grey fountain."""
     c = Canvas(22, 12)
-    c.ellipse(11, 4, 9, 2.6, 'K'); c.rect(3, 4, 16, 6, 'S'); c.rect(4, 8, 14, 2, 's'); c.rect(2, 3, 18, 1, 'W')
-    c.ellipse(11, 4, 7, 1.6, 'S' if full else 's')
+    c.ellipse(11, 4, 9, 2.6, 'K'); c.rect(3, 4, 16, 6, 'R'); c.rect(4, 8, 14, 2, 'r'); c.rect(2, 3, 18, 1, 'N')
+    c.ellipse(11, 4, 7, 1.6, 'S' if full else 'r')
     if full:
         c.put(8, 4, 'w'); c.put(13, 4, 'w')
     return c.outline()
@@ -3671,26 +3705,26 @@ def sam_hand():
 
 # ---- where Sam can pet the adult dog: the top of the head vs the side of the neck and chest
 def _adult_region(part, x, y):
-    return {'head': lambda: y <= 15 and 26 <= x <= 44, 'chest': lambda: 22 <= x <= 37 and 21 <= y <= 36}[part]()
+    return {'head': lambda: y <= 17 and 29 <= x <= 45, 'chest': lambda: 25 <= x <= 37 and 22 <= y <= 37 and not (y <= 17 and x >= 29)}[part]()
 
 
 def adult_part(part, ring_it):
     base = adult_anims()['idle'][0]
-    m = Canvas(48, 48)
-    for y in range(48):
-        for x in range(48):
+    m = Canvas(ADULT_W, ADULT_H)
+    for y in range(ADULT_H):
+        for x in range(ADULT_W):
             if base.px[y][x] and _adult_region(part, x, y):
                 m.px[y][x] = 'W'
     if not ring_it:
         return m
-    c = Canvas(48, 48)
+    c = Canvas(ADULT_W, ADULT_H)
     nb = ((1, 0), (-1, 0), (0, 1), (0, -1))
-    for y in range(48):
-        for x in range(48):
+    for y in range(ADULT_H):
+        for x in range(ADULT_W):
             if m.px[y][x] is None and any(m.get(x + dx, y + dy) for dx, dy in nb):
                 c.px[y][x] = 'w'
-    for y in range(48):
-        for x in range(48):
+    for y in range(ADULT_H):
+        for x in range(ADULT_W):
             if m.px[y][x] is None and c.px[y][x] is None and any(c.get(x + dx, y + dy) == 'w' for dx, dy in nb):
                 c.px[y][x] = 'Y'
     return c
@@ -3718,8 +3752,10 @@ ICONS11 = {
                         c.pattern(1, 4, ['W.....', '.W....', '......', 'W.W...', '......', '.W....', 'W.....'])),
     'space': lambda c: (c.pattern(0, 5, ['..W..........W..', '.WW..........WW.', 'WWWWW......WWWWW', '.WW..........WW.',
                                          '..W..........W..']), c.rect(7, 4, 2, 7, 'R')),
-    'pet':   lambda c: (c.pattern(1, 7, ['...dddddd.....', '..dddddddddd..', '.ddddddddddddd', '.dddddddd.....', '..dddddd......']),
-                        c.pattern(9, 1, ['RR.RR', 'RRRRR', '.RRR.', '..R..'])),
+    'passport': lambda c: (c.rect(3, 2, 10, 13, 'R'), c.rect(3, 2, 2, 13, 'r'), c.rect(5, 2, 8, 1, 'N'), c.rect(13, 3, 1, 11, 'W'),
+                           c.pattern(6, 6, ['.W.W.', 'WWWWW', '.WWW.', '.W.W.'])),
+    'pet':   lambda c: (c.pattern(1, 9, ['...dddddd.....', '..dddddddddd..', '.ddddddddddddd', '.dddddddd.....', '..dddddd......']),
+                        c.pattern(9, 3, ['RR.RR', 'RRRRR', '.RRR.', '..R..'])),
 }
 
 
@@ -3753,7 +3789,7 @@ def draw_panel_leash():
         c.rect(x, 50, 2, 4, 'd')
     blob(c, 180, 60, 8, 5, 'M', 'K'); c.rect(172, 62, 18, 2, 'M')
     box(c, 262, 108, 40, 20, 'D'); c.rect(263, 112, 38, 1, 'd')                     # shoe bench
-    paste(c, adult_anims_l3()['sit'][0], 132, 128 - 48)
+    paste(c, adult_anims_l3()['sit'][0], 124, 128 - ADULT_H)
     for x, y in ((170, 102), (171, 105), (172, 108), (172, 111), (171, 114), (169, 117), (166, 119)):   # the leash hanging from its mouth
         c.rect(x, y, 2, 3, 'R')
     c.ellipse(164, 122, 4, 2.5, 'R'); c.ellipse(164, 122, 2, 1, 'W')
@@ -3770,7 +3806,7 @@ def draw_panel_park_gate():
     kx, g = 40, WALK['ground'] - 14
     paste(c, crop(kid('leash', 0), 0, 0, 40, KID_H), kx, g - KID_H)
     paste(c, leash(False), kx + WALK['hand'][0], g + WALK['hand'][1])
-    paste(c, adult_anims()['wag'][1], kx + WALK['hand'][0] + WALK['slack'] - WALK['collar'][0] - 24, g - 48)
+    paste(c, adult_anims()['wag'][1], kx + WALK['hand'][0] + WALK['slack'] - WALK['collar'][0] - ADULT_W // 2, g - ADULT_H)
     return c
 
 
@@ -3790,7 +3826,7 @@ def draw_panel_evening_home():
             if c.px[y][x] == 'W' and (x + y) % 2 == 0:
                 c.px[y][x] = 'E'
     box(c, 112, 100, 6, 34, 'D'); box(c, 104, 86, 22, 16, 'Y'); c.rect(105, 98, 20, 3, 'y')   # a lamp by the sofa
-    paste(c, adult_anims_l3()['rest'][0], 146, 166 - 48)
+    paste(c, adult_anims_l3()['rest'][0], 130, 166 - ADULT_H)
     pixel_text(c, 192, 132, 'Z', 'l'); pixel_text(c, 197, 126, 'Z', 'l')
     paste(c, kid('sit').flipped(), 152, 128 - 59)
     box(c, 146, 94, 18, 12, 'R'); c.rect(154, 94, 1, 12, 'r'); c.rect(147, 96, 6, 8, 'W'); c.rect(156, 96, 6, 8, 'W')   # the album
@@ -3834,8 +3870,8 @@ def thumb_park_open():
         c.put(x, 42 + (x * 3) % 5, 'G')
     c.ellipse(40, 52, 26, 3, 'T')
     box(c, 8, 20, 4, 22, 'd'); blob(c, 10, 16, 9, 8, 'm', 'G', light='M')
-    paste(c, adult_anims()['wag'][1], 26, 6)
-    paste(c, tennis_ball(), 64, 44)
+    paste(c, adult_anims()['wag'][1], 12, 2)
+    paste(c, tennis_ball(), 72, 46)
     return _frame(c)
 
 
@@ -3888,7 +3924,7 @@ def group11():
         out[S_ + f'sam_{name}.png'] = (frames, None, {'section': s, 'anim': name})
     for name, frames in sam_bust_frames().items():
         out[S_ + f'sam_bust_{name}.png'] = (frames, None, {'section': s, 'anim': f'portrait: {name}'})
-    out[S_ + 'sam_hand.png'] = ([sam_hand()], None, {'section': s, 'anim': "Sam's hand", 'note': 'Dragged onto the dog to pet'})
+    out[S_ + 'sam_reach.png'] = ([sam_hand()], None, {'section': s, 'anim': "Sam's hand", 'note': 'Dragged onto the dog to pet'})
     out[U + 'nameplate_sam.png'] = ([panel(12, 12, 'O', lip='o', insets=(2, 1))], None, {'section': s, 'anim': 'name plate: Sam'})
     for part in ('head', 'chest'):
         out[S_ + f'adult_part_{part}.png'] = ([adult_part(part, False)], None, {'section': 'bg', 'anim': part})
@@ -3908,7 +3944,7 @@ def group11():
     e = 'Extras for Levels 1 and 2'
     out[U + 'hover_frame.png'] = ([hover_frame()], None, {'section': e, 'anim': 'hover frame', 'note': 'Nine-slice highlight for places (counter, floor spots)'})
     for part, (hx, hy, hw, hh) in CU_HITS.items():
-        out[U + f'found_cu_{part}.png'] = ([found_ring(hw + 6, hh + 6)], None, {'section': e, 'anim': f'found: {part}', 'note': 'Circles the difference in a close-up'})
+        out[U + f'found_cu_{part}.png'] = ([found_ring(hw + 6, hh + 6)], None, {'section': e, 'anim': f'found: {part}', 'note': 'Circles the difference in the comparison photos'})
     return out
 
 
@@ -3930,7 +3966,7 @@ def g11_mockups():
         n = WALK['tight' if tight else 'slack']
         items += [('@canvas', kid_walk_frames()[1], kx * 2, (g - KID_H) * 2, 2),
                   ('@canvas', leash(tight), (kx + WALK['hand'][0]) * 2, (g + WALK['hand'][1]) * 2, 2),
-                  ('@canvas', A[dog_anim][0], (kx + WALK['hand'][0] + n - WALK['collar'][0] - 24) * 2, (g - 48) * 2, 2, caramel)]
+                  ('@canvas', A[dog_anim][0], (kx + WALK['hand'][0] + n - WALK['collar'][0] - ADULT_W // 2) * 2, (g - ADULT_H) * 2, 2, caramel)]
         return items + hud8(52, 'Biscuit', 'leash', 'Walk to the park')
 
     def park():
@@ -3938,7 +3974,7 @@ def g11_mockups():
                 ('@canvas', park_tree(), -4 * 2, (PARK['ground'] - 122) * 2, 2), ('@canvas', fountain(), 274 * 2, (PARK['ground'] + 2 - 52) * 2, 2),
                 ('@canvas', water_bowl(True), (PARK['bowl'][0] - 11) * 2, (PARK['bowl'][1] - 12) * 2, 2),
                 ('@canvas', crop(kid('stand'), 0, 0, 40, KID_H), PARK['kid_x'] * 2, (PARK['ground'] - KID_H) * 2, 2)]
-    dog_at = lambda frame, x: ('@canvas', frame, (x - 24) * 2, (PARK['ground'] - 48) * 2, 2, caramel)
+    dog_at = lambda frame, x: ('@canvas', frame, (x - ADULT_W // 2) * 2, (PARK['ground'] - ADULT_H) * 2, 2, caramel)
     arc = []
     for k in range(1, 10):
         u = k / 10
@@ -3950,13 +3986,13 @@ def g11_mockups():
     tired = park() + [dog_at(A['pant'][0], 196), ('@canvas', tennis_ball(), 212 * 2, (PARK['ground'] - 8) * 2, 2)] + hud8(40, 'Biscuit', 'ball', 'Fetch  1 of 2')
     rest = park() + [dog_at(A['rest'][0], PARK['rest_x']), ('@canvas', water_bowl(True), (PARK['rest_x'] + 14) * 2, (PARK['ground'] - 12) * 2, 2)] + hud8(70, 'Biscuit', 'water', 'Fetch  1 of 2')
     sx, dx = PARK['sam_x'], PARK['dog_x'] + 30
-    greet = park() + [dog_at(adult_anims()['wag'][1], dx), ('@canvas', adult_part('chest', True), (dx - 24) * 2, (PARK['ground'] - 48) * 2, 2),
+    greet = park() + [dog_at(adult_anims()['wag'][1], dx), ('@canvas', adult_part('chest', True), (dx - ADULT_W // 2) * 2, (PARK['ground'] - ADULT_H) * 2, 2),
                       ('@canvas', sam('stand').flipped(), sx * 2, (PARK['ground'] - KID_H) * 2, 2),
                       ('@canvas', sam_hand().flipped(), (dx + 4) * 2, (PARK['ground'] - 26) * 2, 2)] + hud8(60, 'Biscuit', 'pet', 'New friend  2 of 2')
     stressed = park() + [dog_at(A['stress'][1], dx), ('@canvas', sam('hand').flipped(), sx * 2, (PARK['ground'] - KID_H) * 2, 2)] + hud8(60, 'Biscuit', 'pet', 'New friend  2 of 2')
     fin = [('@canvas', draw_finale_bg(), 0, 0, 2), t(108, 14, 424, "You're a Pawfect Parent!", 24)]
     for i, (st, x) in enumerate((('assets/sprites/puppy_caramel_wag.png', 30), ('assets/sprites/young_caramel_wag.png', 122), ('assets/sprites/adult_caramel_wag.png', 214))):
-        fw = (32, 40, 48)[i]
+        fw = (32, 40, 54)[i]
         fin.append((st, (x + 38 - fw // 2) * 2, (114 - fw) * 2, 2))
         fin.append(t(x * 2, 284, 152, ('Day 1', 'Check-up Day', 'Park Day')[i], 15))
     scenes = [('The walk: hold to walk; the leash is loose', W2, walk(0)),
@@ -3979,8 +4015,671 @@ def g11_mockups():
     return scenes
 
 
-GROUPS = {1: group1, 2: group2, 3: group3, 4: group4, 5: group5, 6: group6, 8: group8, 9: group9, 10: group10, 11: group11}
-SCENES = {2: SCENES2, 3: ui_mockups(), 4: screen_mockups(), 5: keyboard_mockups(), 6: l2_mockups(), 8: g8_mockups(), 9: g9_mockups(), 10: g10_mockups(), 11: g11_mockups()}
+# ---------------------------------------------------------------- group 12: bath close-ups, fetch targets, the fountain, the redesigned adult dog
+# Every close-up is a full 320x180 scene drawn at 2x. Things the player moves or changes (tartar, nails, bubbles, fleas, the bowl's water)
+# are separate sprites placed at the coordinates below, which are mirrored in LEVEL2.zoom / LEVEL3.target / LEVEL3.fill (src/content.js).
+def z_tiles(c):
+    c.rect(0, 0, 320, 180, 'S')
+    for j, y in enumerate(range(0, 180, 12)):
+        c.rect(0, y, 320, 1, 's')
+        for x in range((j % 2) * 12, 320, 24):
+            c.rect(x, y, 1, 12, 's')
+    return c
+
+
+def z_frame(c, x, y, w, h):
+    box(c, x, y, w, h, 'D'); c.rect(x + 1, y + 1, w - 2, 1, 'w'); c.rect(x + 1, y + h - 3, w - 2, 2, 'd')
+    box(c, x + 4, y + 4, w - 8, h - 8, 'E')
+
+
+# ---- teeth: the open mouth seen from the front. Six teeth (the two canines are taller); tartar is a separate layer per tooth.
+Z_TEETH = [(64 + 36 * i, 76, 30, h) for i, h in enumerate((46, 32, 28, 28, 32, 46))]     # x, top, w, h (world px)
+
+
+def tooth_rows(i):
+    """The left and right edge (inclusive) of tooth i on each row: a tall tooth tapers to a point (canine), the others have a rounded tip."""
+    x, y, w, h = Z_TEETH[i]
+    rows = []
+    tip = max(3, w // 4)
+    for r in range(h):
+        if h > 1.4 * w:
+            half = w / 2 if r < h * 0.3 else max(1.5, (w / 2) * (1 - (r - h * 0.3) / (h * 0.7)) + 1)
+        elif r >= h - tip:
+            half = w / 2 - ((r - (h - tip) + 1) / tip) ** 2 * (w / 2 - 3)
+        else:
+            half = w / 2
+        rows.append((int(w / 2 - half), int(w / 2 + half) - 1))
+    return rows
+
+
+def tooth(c, i):
+    x, y, w, h = Z_TEETH[i]
+    rows = tooth_rows(i)
+    for r, (a, b) in enumerate(rows):
+        c.rect(x + a, y + r, b - a + 1, 1, 'W')
+        if b - a > 8:
+            c.rect(x + b - 3, y + r, 4, 1, 'E')
+        if 1 <= r <= h - 8:
+            c.rect(x + a + 3, y + r, 2, 1, 'w')
+    for r, (a, b) in enumerate(rows):
+        c.put(x + a - 1, y + r, 'K'); c.put(x + b + 1, y + r, 'K')
+        if r == len(rows) - 1:
+            c.rect(x + a, y + r + 1, b - a + 1, 1, 'K')
+
+
+def z_teeth():
+    """A tooth-brushing diagram: a framed mouth with pink gums and two rows of teeth. The six upper teeth are the ones to brush."""
+    c = z_tiles(Canvas(320, 180))
+    z_frame(c, 20, 36, 280, 140)
+    c.rect(24, 40, 272, 132, 'P')                                                                # the inside of the mouth, pale
+    c.rect(24, 40, 272, 36, 'N')                                                                 # upper gum
+    for x in range(24, 296, 6):
+        c.rect(x, 74, 4, 2, 'p'); c.rect(x + 1, 73, 2, 1, 'p')
+    c.rect(24, 148, 272, 24, 'N')                                                                # lower gum
+    for x in range(24, 296, 6):
+        c.rect(x, 146, 4, 2, 'p')
+    for i in range(6):                                                                           # small lower teeth
+        x = Z_TEETH[i][0]
+        c.rect(x + 3, 130, 24, 18, 'K'); c.rect(x + 4, 131, 22, 17, 'W'); c.rect(x + 20, 131, 5, 17, 'E')
+        for cx in (x + 3, x + 26):
+            c.put(cx, 130, None)
+    for i in range(6):
+        tooth(c, i)
+    return c
+
+
+def z_tartar(i):
+    x, y, w, h = Z_TEETH[i]
+    c = Canvas(30, 48)
+    rows = tooth_rows(i)
+    for r, (a, b) in enumerate(rows):
+        c.rect(a, r, b - a + 1, 1, 't' if r < 4 else 'y')
+    for dx, dy in ((4, 9), (w - 9, 13), (9, h - 14), (w - 13, h - 10), (14, 7)):
+        if 0 <= dy < h - 4 and rows[dy][0] + 1 <= dx <= rows[dy][1] - 3:
+            c.rect(dx, dy, 3, 2, 't')
+    return c
+
+
+def z_brush():
+    c = Canvas(44, 26)
+    line(c, 14, 9, 40, 23, 'M', 4); line(c, 14, 11, 40, 25, 'm', 1)
+    c.rect(1, 4, 16, 6, 'S'); c.rect(1, 9, 16, 1, 's')
+    c.rect(1, 0, 16, 5, 'W')
+    for x in range(2, 17, 3):
+        c.rect(x, 0, 1, 5, 'E')
+    return c.outline()
+
+
+def z_bubbles():
+    out = []
+    for r in (3, 5.2, 8, 11):
+        c = Canvas(24, 24)
+        c.ellipse(12, 12, r, r, 'W', shade='E')
+        hx, hy = int(12 - r * 0.5), int(12 - r * 0.55)
+        c.put(hx, hy, 'w'); c.put(hx + 1, hy, 'w'); c.put(hx, hy + 1, 'w')
+        out.append(c.outline('s'))
+    c = Canvas(24, 24)                                                                           # a pop: little droplets flying out
+    for a in range(0, 360, 45):
+        c.rect(round(12 + 8.5 * math.cos(math.radians(a))) - 1, round(12 + 8.5 * math.sin(math.radians(a))) - 1, 2, 2, 'W')
+    for a in range(22, 360, 90):
+        c.rect(round(12 + 4.5 * math.cos(math.radians(a))), round(12 + 4.5 * math.sin(math.radians(a))), 2, 1, 's')
+    out.append(c)
+    return out
+
+
+# ---- nails: a paw seen from the front. The four nails are separate sprites on the toe tips.
+Z_NAILS = [(112, 100), (142, 84), (178, 84), (208, 100)]                                          # nail base centre x, base bottom y (world px)
+NAIL_W, NAIL_H, NAIL_TIP = 12, 36, 18                                                          # the clear tip is the top NAIL_TIP rows
+
+
+def z_nails():
+    c = z_tiles(Canvas(320, 180))
+    c.rect(0, 164, 320, 16, 'M')
+    for x in range(0, 320, 16):
+        c.rect(x, 164, 1, 16, 'm')
+    c.rect(0, 164, 320, 1, 'G')
+    c.rect(124, 140, 72, 40, 'K'); c.rect(125, 140, 70, 40, 'A'); c.rect(180, 140, 14, 40, 'B')    # the leg
+    blob(c, 160, 142, 54, 28, 'A', 'K', shade='B')                                              # the paw
+    for tx, ty in ((112, 118), (142, 104), (178, 104), (208, 118)):                            # four toes
+        blob(c, tx, ty, 14, 19, 'A', 'K', light='C')
+        c.ellipse(tx, ty + 11, 5, 3, 'N')
+    blob(c, 160, 148, 18, 10, 'N', 'K', shade='p')                                              # the big pad
+    return c
+
+
+def z_nail(frame):
+    """0 = a claw (clear tip on top, pink quick inside the lower part), 1 = what is left after the snip, 2 = the clipped-off tip."""
+    c = Canvas(NAIL_W, NAIL_H)
+    cx = NAIL_W // 2
+    for y in range(NAIL_H):
+        t = y / (NAIL_H - 1)
+        half = 1 + int(4 * t)
+        quick = y >= NAIL_TIP + 2
+        if (frame == 1 and not quick) or (frame == 2 and quick):
+            continue
+        c.rect(cx - half, y, half * 2, 1, 'W')
+        c.put(cx + half - 1, y, 'E')
+        if quick:
+            c.rect(cx - half + 1, y, half * 2 - 3, 1, 'N')
+    if frame == 0:
+        c.rect(cx - 5, NAIL_TIP + 1, 10, 1, 'R')                                                  # the safe line
+    return c.outline()
+
+
+def z_clippers(closed):
+    c = Canvas(36, 36)
+    line(c, 12, 12, 32, 26 if closed else 24, 'R', 4); line(c, 12, 12, 26 if closed else 22, 33, 'R', 4)
+    c.rect(10, 10, 5, 5, 'E')
+    jaw = 7 if closed else 3
+    line(c, 12, 11, 2, 11 - jaw, 'W', 3); line(c, 12, 13, 2, 13 + jaw, 'S', 3)
+    return c.outline()
+
+
+# ---- the coat: a close-up of the fur, dry or wet, in a frame (shampoo, rinse, towel, fleas)
+FUR = (26, 30, 268, 134)                                                                         # x, y, w, h of the fur patch (world px)
+Z_FLEA_SPOTS = [(60, 72), (150, 66), (244, 72), (92, 120), (192, 130), (262, 126)]               # tuft centres (world px)
+
+
+def z_fur(wet):
+    c = z_tiles(Canvas(320, 180))
+    z_frame(c, 18, 24, 284, 146)
+    x0, y0, w, h = FUR
+    c.rect(x0, y0, w, h, 'B' if wet else 'A')
+    for k, (px, py, rx, ry) in enumerate(((60, 60, 40, 22), (170, 56, 52, 26), (250, 110, 44, 24), (100, 124, 56, 22), (210, 140, 38, 16))):
+        for yy in range(py - ry, py + ry):
+            for xx in range(px - rx, px + rx):
+                if ((xx - px) / rx) ** 2 + ((yy - py) / ry) ** 2 <= 1 and (xx % 3 == 0 and yy % 2 == 0) and x0 <= xx < x0 + w and y0 <= yy < y0 + h:
+                    c.put(xx, yy, 'A' if wet else ('C' if k % 2 else 'B'))
+    for j, y in enumerate(range(y0 + 2, y0 + h - 2, 6)):
+        for x in range(x0 + (j % 3) * 3, x0 + w - 4, 9 if wet else 11):
+            if wet:
+                c.pattern(x, y, ['A....', '.AAA.', '....A'])
+            else:
+                c.pattern(x, y, ['B..', '.B.', '..B'] if (x + y) % 3 else ['..C', '.C.', 'C..'])
+    if wet:
+        for x, y in ((50, 60), (130, 98), (214, 52), (250, 120), (90, 140), (170, 70)):
+            c.pattern(x, y, ['.ww.', 'ww..'])
+        for x, y in ((70, 100), (196, 108), (110, 50), (240, 90)):
+            c.pattern(x, y, ['.S.', 'SsS', '.S.'])
+    return c
+
+
+def z_towel():
+    c = Canvas(48, 28)
+    c.rect(1, 2, 46, 22, 'L'); c.rect(1, 6, 46, 2, 'l'); c.rect(1, 16, 46, 3, 'l'); c.rect(1, 22, 46, 3, 'l'); c.rect(1, 2, 46, 1, 'W')
+    for x in range(3, 46, 4):
+        c.rect(x, 25, 2, 3, 'W')
+    return c.outline()
+
+
+def z_shower():
+    c = Canvas(40, 40)
+    line(c, 36, 0, 30, 12, 'E', 3)
+    c.ellipse(20, 20, 14, 7, 'S', light='W'); c.rect(7, 24, 26, 4, 'E')
+    for x in range(9, 32, 4):
+        c.put(x, 26, 'K')
+    return c.outline()
+
+
+def z_stream(phase):
+    c = Canvas(28, 60)
+    for col, x in enumerate((3, 9, 15, 21)):
+        for k in range(0, 60, 14):
+            y = (k + phase * 4 + col * 5) % 60
+            c.rect(x, y, 2, 8, 'S'); c.put(x, y, 'w')
+    return c
+
+
+def z_drip():
+    c = Canvas(6, 9)
+    c.rect(2, 0, 2, 3, 'S'); c.ellipse(3, 6, 2.4, 2.6, 'S'); c.put(2, 5, 'w')
+    return c
+
+
+def z_comb():
+    """The flea comb, teeth pointing down (the tip is the bottom centre)."""
+    c = Canvas(28, 32)
+    c.rect(2, 0, 24, 10, 'D'); c.rect(2, 7, 24, 3, 'd'); c.rect(4, 1, 20, 1, 'Y')
+    for x in range(3, 26, 3):
+        c.rect(x, 10, 2, 20, 'E'); c.rect(x, 28, 2, 2, 'W')
+    return c.outline()
+
+
+def z_flea(frame):
+    c = Canvas(14, 12)
+    if frame == 2:                                                                               # caught: a white puff
+        c.pattern(1, 1, ['...W...W...', '..W.W.W.W..', '.W..WWW..W.', 'WWWWWWWWWWW', '.W..WWW..W.', '..W.W.W.W..', '...W...W...'])
+        return c
+    c.ellipse(7, 7, 4.5, 3.4, 'h'); c.put(5, 6, 'R'); c.put(10, 7, 'k'); c.put(9, 6, 'w')
+    legs = ((3, 10), (5, 11), (9, 11), (11, 10)) if frame == 0 else ((1, 3), (2, 9), (12, 9), (13, 3))
+    for x, y in legs:
+        c.put(x, y, 'K')
+    return c.outline()
+
+
+def z_tuft():
+    c = Canvas(22, 10)
+    c.ellipse(11, 5, 10, 3.6, 'B'); c.rect(4, 5, 14, 1, 'k')
+    for x in (3, 7, 12, 17):
+        c.pattern(x, 0, ['A.', '.A'])
+    return c
+
+
+# ---- fetch: a lawn with three targets painted on it (near, mid, far). Lit = the one to hit.
+Z_TARGETS = [('near', 52, 20, 184, 150), ('mid', 42, 16, 236, 150), ('far', 32, 12, 280, 150)]   # name, w, h, centre x, centre y (world px); all on the ball's landing line
+
+
+def z_target(w, h, lit):
+    c = Canvas(w + 4, h + 4)
+    cx, cy = (w + 4) / 2, (h + 4) / 2
+    c.ellipse(cx, cy, w / 2, h / 2, 'Y' if lit else 'R'); c.ellipse(cx, cy, w * 0.36, h * 0.36, 'W')
+    c.ellipse(cx, cy, w * 0.24, h * 0.24, 'R'); c.ellipse(cx, cy, w * 0.1, h * 0.1, 'Y' if not lit else 'W')
+    c = c.outline('K')
+    if lit:
+        for a in range(0, 360, 40):
+            c.put(round(cx + (w / 2 + 2) * math.cos(math.radians(a))), round(cy + (h / 2 + 2) * math.sin(math.radians(a))), 'Y')
+    return c
+
+
+def z_hit():
+    c = Canvas(28, 28)
+    for a in range(0, 360, 45):
+        r = 11 if a % 90 == 0 else 8
+        line(c, 14, 14, round(14 + r * math.cos(math.radians(a))), round(14 + r * math.sin(math.radians(a))), 'Y', 2)
+    c.ellipse(14, 14, 4, 4, 'W')
+    return c
+
+
+def z_lawn():
+    c = Canvas(320, 180)
+    c.rect(0, 0, 320, 70, 'S')
+    for y in range(0, 36, 5):
+        c.rect(0, y, 320, 1, 'S' if y % 10 else 's')
+    for x, y in ((50, 30), (190, 20), (262, 40)):
+        c.ellipse(x, y, 16, 5, 'W'); c.ellipse(x + 9, y - 3, 9, 5, 'W')
+    for x in range(-8, 330, 28):
+        blob(c, x, 70, 16, 12, 'G', 'K', light='m')
+    c.rect(0, 80, 320, 100, 'm'); c.rect(0, 80, 320, 1, 'G')
+    for x in range(3, 320, 7):
+        c.put(x, 88 + (x * 13) % 66, 'G'); c.put(x + 2, 84 + (x * 7) % 70, 'M')
+    c.rect(0, 160, 320, 20, 'T'); c.rect(0, 160, 320, 1, 't')
+    for x in range(6, 320, 15):
+        c.rect(x, 166 + x % 9, 3, 1, 't')
+    for x, y, col in ((30, 100, 'R'), (98, 92, 'Y'), (150, 108, 'L'), (300, 98, 'R'), (60, 140, 'Y')):
+        c.pattern(x, y, ['.' + col + '.', col + 'Y' + col, '.' + col + '.'])
+    c.ellipse(292, 44, 9, 9, 'Y', shade='y')
+    for a in range(0, 360, 45):
+        c.rect(round(292 + 14 * math.cos(math.radians(a))) - 1, round(44 + 14 * math.sin(math.radians(a))) - 1, 3, 3, 'Y')
+    return c
+
+
+# ---- the fountain and the coral bowl. The bowl is drawn as a cutaway so the water level is easy to read.
+FILL = dict(bowl=(128, 74), levels=10, band=(6, 8), nozzle=(160, 52), button=(60, 96), spout_to=(160, 116))   # mirrored in LEVEL3.fill
+BW, BH = 64, 46
+
+
+def z_bowl(level):
+    c = Canvas(BW, BH)
+    top, bot = 5, 41                                                                             # interior rows
+    for y in range(top, bot + 1):
+        half = 28 - (y - top) // 6
+        c.rect(32 - half - 3, y, 3, 1, 'R'); c.rect(32 + half, y, 3, 1, 'R')
+    for y in range(bot + 1, bot + 4):
+        c.rect(5 + (y - bot), y, BW - 10 - 2 * (y - bot), 1, 'r')
+    c.rect(0, 2, BW, 3, 'R'); c.rect(0, 2, BW, 1, 'N')                                           # rim
+    h_per = (bot - top) / FILL['levels']
+    for y in range(bot, top - 1, -1):
+        half = 28 - (y - top) // 6
+        if bot - y < level * h_per:
+            c.rect(32 - half, y, half * 2, 1, 'S' if (bot - y) % 6 else 's')
+    for k in FILL['band']:
+        y = round(bot - k * h_per)
+        for x in range(8, 56, 4):
+            c.rect(x, y, 2, 1, 'W')
+    if level:
+        top_y = round(bot - level * h_per)
+        c.rect(8, top_y, 48, 1, 'w')
+    return c.outline()
+
+
+def z_bowl_marks():
+    """A bracket at the side of the bowl that frames the right amount of water, with a pointer."""
+    c = Canvas(18, BH)
+    h_per = 36 / FILL['levels']
+    y1, y2 = round(41 - FILL['band'][1] * h_per), round(41 - FILL['band'][0] * h_per)
+    c.rect(8, y1, 3, y2 - y1 + 1, 'Y'); c.rect(3, y1, 8, 3, 'Y'); c.rect(3, y2 - 2, 8, 3, 'Y')
+    mid = (y1 + y2) // 2
+    c.pattern(0, mid - 2, ['..Y', '.YY', 'YYY', '.YY', '..Y'])
+    return c.outline()
+
+
+def z_water_stream(phase):
+    c = Canvas(12, 68)
+    for k in range(0, 68, 12):
+        y = (k + phase * 4) % 68
+        c.rect(4, y, 4, 9, 'S'); c.put(4, y, 'w'); c.rect(7, y, 1, 9, 's')
+    return c
+
+
+def z_spill(phase):
+    c = Canvas(96, 30)
+    for side in (-1, 1):
+        for i in range(10):
+            x = 48 + side * (14 + i * 3 + phase * 2)
+            y = 2 + int(0.5 * i * i / 3)
+            c.rect(x - 2, y, 4, 4, 'S'); c.put(x - 2, y, 'w')
+    c.ellipse(48, 26, 46, 3, 'S')
+    return c.outline('s')
+
+
+def z_button(pressed):
+    c = Canvas(26, 34)
+    box(c, 8, 12, 10, 22, 'E'); c.rect(9, 13, 2, 20, 'W')
+    box(c, 2, 28, 22, 5, 'E')
+    box(c, 3, 8 + (5 if pressed else 0), 20, 7 - (3 if pressed else 0) + 3, 'R'); c.rect(4, 9 + (5 if pressed else 0), 18, 1, 'N')
+    return c
+
+
+def z_fountain():
+    c = Canvas(320, 180)
+    c.rect(0, 0, 320, 100, 'S')
+    for y in range(0, 40, 5):
+        c.rect(0, y, 320, 1, 'S' if y % 10 else 's')
+    for x, y in ((50, 30), (250, 26)):
+        c.ellipse(x, y, 16, 5, 'W'); c.ellipse(x + 9, y - 3, 9, 5, 'W')
+    for x in range(-8, 330, 28):
+        blob(c, x, 92, 16, 12, 'G', 'K', light='m')
+    c.rect(0, 100, 320, 80, 'm'); c.rect(0, 100, 320, 1, 'G')
+    for x in range(3, 320, 7):
+        c.put(x, 106 + (x * 13) % 70, 'G'); c.put(x + 2, 102 + (x * 7) % 74, 'M')
+    box(c, 96, 124, 128, 12, 'E'); c.rect(97, 125, 126, 1, 'w'); c.rect(97, 133, 126, 2, 'W')     # the ledge the bowl stands on
+    box(c, 150, 36, 20, 90, 'E'); c.rect(152, 38, 3, 86, 'W'); c.rect(165, 38, 3, 86, 'W')
+    box(c, 140, 28, 40, 12, 'E'); c.rect(141, 29, 38, 1, 'w')
+    box(c, 152, 44, 16, 10, 'E'); c.rect(156, 52, 8, 4, 'K')                                      # the nozzle
+    for x, y, col in ((24, 146, 'R'), (50, 160, 'Y'), (276, 150, 'L'), (298, 162, 'R'), (36, 124, 'Y'), (290, 128, 'Y')):
+        c.pattern(x, y, ['.' + col + '.', col + 'Y' + col, '.' + col + '.'])
+    return c
+
+
+
+# ---- shampoo, rinse and towel show the whole dog (big_dog) standing in a shower tray. Dog top-left (world px): BW_DOG.
+BW_DOG = (122, 72)                                                                              # the big dog is 76x62; its feet are at y = 72 + 58
+BW_TRAY = (104, 128, 112)                                                                       # tray left x, rim top y, width
+
+
+def draw_bw_bg():
+    c = Canvas(320, 180)
+    bathroom(c)
+    box(c, 282, 50, 4, 78, 'E'); box(c, 264, 46, 36, 8, 'E'); c.rect(268, 54, 28, 3, 'W')       # a shower pipe and head on the wall
+    for x in range(268, 296, 5):
+        c.rect(x, 57, 1, 3, 'S')
+    box(c, 28, 52, 40, 34, 'W'); box(c, 32, 56, 32, 26, 'S'); c.rect(34, 58, 8, 1, 'w')           # a little mirror
+    box(c, 28, 96, 44, 4, 'D'); c.rect(32, 100, 2, 6, 'd'); c.rect(66, 100, 2, 6, 'd')           # a shelf with a towel
+    paste(c, rubber_duck(), 36, 86); box(c, 52, 90, 14, 6, 'L')
+    box(c, 96, 134, 128, 8, 'M'); c.rect(98, 136, 124, 2, 'm')                                    # the bath mat
+    return c
+
+
+def draw_bw_tray_back():
+    c = Canvas(320, 180)
+    x, y, w = BW_TRAY
+    c.rect(x + 6, y - 2, w - 12, 8, 'S'); c.rect(x + 10, y - 2, w - 20, 1, 'w')
+    return c
+
+
+def draw_bw_tray_front():
+    c = Canvas(320, 180)
+    x, y, w = BW_TRAY
+    box(c, x, y, w, 16, 'W'); c.rect(x + 1, y + 1, w - 2, 1, 'w'); c.rect(x + 1, y + 12, w - 2, 3, 'E')
+    for fx in (x + 8, x + w - 16):
+        box(c, fx, y + 15, 8, 5, 'Y')
+    return c
+
+
+def darker(hexcol, k=0.78):
+    h = hexcol.lstrip('#')
+    return '#%02X%02X%02X' % tuple(int(int(h[i:i + 2], 16) * k) for i in (0, 2, 4))
+
+
+def wet_cols(cols):
+    return {'A': darker(cols['A'], 0.9), 'B': darker(cols['B'], 0.9), 'C': cols['A']}
+
+
+def big_dog_wet():
+    """The big dog soaking wet: a darker coat, shiny, with drips down the belly and legs."""
+    c = big_dog()
+    for x, y in ((24, 36), (33, 41), (44, 38), (52, 44), (30, 28), (40, 24), (20, 31)):
+        c.pattern(x, y, ['.S.', 'SsS'] if y > 35 else ['.w'])
+    for x in (21, 28, 53, 60):
+        c.rect(x, 50, 1, 4, 'S'); c.put(x, 54, 's')
+    return c
+
+
+def z_foam():
+    out = []
+    for r in (2.2, 3.4, 4.8, 6.2):
+        c = Canvas(16, 16)
+        c.ellipse(8, 8, r, r, 'W', shade='E')
+        c.put(int(8 - r * 0.5), int(8 - r * 0.55), 'w')
+        out.append(c.outline('s'))
+    c = Canvas(16, 16)
+    for a in range(0, 360, 45):
+        c.rect(round(8 + 5.5 * math.cos(math.radians(a))) - 1, round(8 + 5.5 * math.sin(math.radians(a))) - 1, 2, 2, 'W')
+    out.append(c)
+    return out
+
+
+def group12():
+    out, S_, SC = {}, 'assets/sprites/', 'assets/screens/'
+    a = 'The adult dog, redesigned (neck and chest, collar, longer legs, 60x52)'
+    notes = {'idle': 'Standing', 'wag': 'Happy wag', 'walk': 'On the leash', 'run': 'Chasing the ball', 'carry': 'Bringing the ball back',
+             'tired': 'Slowing down, panting (a sign!)', 'pant': 'Hot and tired: tongue out', 'flop': 'Too hot: flops down',
+             'rest': 'Resting in the shade', 'drink': 'Drinking water', 'sit': 'Sitting calmly', 'lunge': 'Pulling at a squirrel',
+             'sniff': 'Sniffing a new friend', 'nervous': 'Ears back, tail tucked', 'stress': 'Stress signals', 'duck': 'Ducks away from a hand over the head',
+             'sad': 'Retry screen'}
+    for coat, cols in COATS.items():
+        for name, frames in {**adult_anims(), **adult_anims_l3()}.items():
+            out[S_ + f'adult_{coat}_{name}.png'] = (frames, cols, {'section': a, 'anim': name, 'coat': coat, 'note': notes[name]})
+    t = 'Bath close-up: brushing the teeth'
+    for coat, cols in COATS.items():
+        out[SC + f'zb_teeth_{coat}.png'] = ([z_teeth()], cols, {'section': t, 'anim': 'mouth', 'coat': coat, 'note': 'Drag the brush over the dirty teeth'})
+    out[S_ + 'zb_tartar.png'] = ([z_tartar(i) for i in range(6)], None, {'section': t, 'anim': 'tartar (one per tooth)', 'note': 'Fades as it is brushed'})
+    out[S_ + 'zb_brush.png'] = ([z_brush()], None, {'section': t, 'anim': 'toothbrush', 'note': 'Follows the finger'})
+    out[S_ + 'zb_bubble.png'] = (z_bubbles(), None, {'section': t, 'anim': 'bubbles', 'note': 'Four sizes, then a pop (also used for shampoo and rinse)'})
+    n = 'Bath close-up: clipping the nails'
+    for coat, cols in COATS.items():
+        out[SC + f'zb_nails_{coat}.png'] = ([z_nails()], cols, {'section': n, 'anim': 'paw', 'coat': coat, 'note': 'Drag the clippers to the clear tip of each nail'})
+    out[S_ + 'zb_nail.png'] = ([z_nail(0), z_nail(1), z_nail(2)], None, {'section': n, 'anim': 'nail: long, snipped, clipped-off tip', 'note': 'Snip the clear tip, never the pink quick'})
+    out[S_ + 'zb_clippers.png'] = ([z_clippers(False), z_clippers(True)], None, {'section': n, 'anim': 'clippers: open, closed'})
+    f = 'Bath: shampoo, rinse and towel (the whole dog) and fleas (a close-up of the coat)'
+    out['assets/bg/bw_bg.png'] = ([draw_bw_bg()], None, {'section': f, 'anim': 'bathroom', 'note': 'Shampoo, rinse, towel: the whole dog'})
+    out['assets/bg/bw_tray_back.png'] = ([draw_bw_tray_back()], None, {'section': f, 'anim': 'shower tray: water (behind the dog)'})
+    out['assets/bg/bw_tray_front.png'] = ([draw_bw_tray_front()], None, {'section': f, 'anim': 'shower tray: rim (in front of the legs)'})
+    for coat, cols in COATS.items():
+        out[S_ + f'big_wet_{coat}.png'] = ([big_dog_wet()], wet_cols(cols), {'section': f, 'anim': 'soaking wet dog', 'coat': coat, 'note': 'In the tray; dries as you towel'})
+        out[SC + f'zb_fur_dry_{coat}.png'] = ([z_fur(False)], cols, {'section': f, 'anim': 'dry fur', 'coat': coat, 'note': 'Flea game'})
+    out[S_ + 'zb_foam.png'] = (z_foam(), None, {'section': f, 'anim': 'foam bubbles (4 sizes, then a pop)', 'note': 'Pop up wherever you rub the dog'})
+    out[S_ + 'zb_shower.png'] = ([z_shower()], None, {'section': f, 'anim': 'shower head', 'note': 'Drag it over the foam'})
+    out[S_ + 'zb_stream.png'] = ([z_stream(i) for i in range(3)], None, {'section': f, 'anim': 'water stream (3 frames)'})
+    out[S_ + 'zb_drip.png'] = ([z_drip()], None, {'section': f, 'anim': 'drip'})
+    out[S_ + 'zb_towel.png'] = ([z_towel()], None, {'section': f, 'anim': 'towel', 'note': 'Drag it over the wet coat'})
+    out[S_ + 'zb_comb.png'] = ([z_comb()], None, {'section': f, 'anim': 'flea comb', 'note': 'Also the new shelf item'})
+    out[S_ + 'zb_flea.png'] = ([z_flea(0), z_flea(1), z_flea(2)], None, {'section': f, 'anim': 'flea: sitting, jumping, caught', 'note': 'Tap them as they pop up'})
+    for coat, cols in COATS.items():
+        out[S_ + f'zb_tuft_{coat}.png'] = ([z_tuft()], cols, {'section': f, 'anim': 'fur parting', 'coat': coat, 'note': 'Where a flea pops out'})
+    out[S_ + 'care_comb.png'] = ([care_item('comb')], None, {'section': 'Bath time: the shelf (6 things now: the ear cleaner is gone)', 'anim': 'flea comb', 'note': 'Comb → coat (flea game)'})
+    g = 'Fetch: the target lawn'
+    out['assets/bg/zt_bg.png'] = ([z_lawn()], None, {'section': 'bg', 'anim': 'target lawn'})
+    for name, w, h, x, y in Z_TARGETS:
+        out[S_ + f'zt_target_{name}.png'] = ([z_target(w, h, False), z_target(w, h, True)], None, {'section': g, 'anim': f'target: {name} (plain, lit)'})
+    out[S_ + 'zt_hit.png'] = ([z_hit()], None, {'section': g, 'anim': 'bullseye sparkle'})
+    w_ = 'Water: the fountain and the coral bowl'
+    out['assets/bg/zw_bg.png'] = ([z_fountain()], None, {'section': 'bg', 'anim': 'fountain'})
+    out[S_ + 'zw_bowl.png'] = ([z_bowl(l) for l in range(FILL['levels'] + 1)], None, {'section': w_, 'anim': 'bowl, water level 0 to 10', 'note': 'Fill to between the dashed lines'})
+    out[S_ + 'zw_marks.png'] = ([z_bowl_marks()], None, {'section': w_, 'anim': 'bracket: the right amount'})
+    out[S_ + 'zw_stream.png'] = ([z_water_stream(i) for i in range(3)], None, {'section': w_, 'anim': 'water from the spout (3 frames)'})
+    out[S_ + 'zw_spill.png'] = ([z_spill(i) for i in range(3)], None, {'section': w_, 'anim': 'overflow (3 frames)', 'note': 'Too full: it spills'})
+    out[S_ + 'zw_button.png'] = ([z_button(False), z_button(True)], None, {'section': w_, 'anim': 'fountain button: up, pressed', 'note': 'Hold to fill'})
+    out[S_ + 'water_bowl.png'] = ([water_bowl(False), water_bowl(True)], None, {'section': w_, 'anim': 'park bowl (now coral)', 'note': 'Empty, then full: drag it to the fountain, then to the dog'})
+    return out
+
+
+def g12_mockups():
+    caramel = COATS['caramel']
+    ci, bm = panel(18, 18, 'W', ring='E'), button('M', 'm', 'Y')[0]
+    t = lambda x, y, w, s, size, col=INK, al='center': ('@text', x, y, w, s, size, col, al)
+    W2 = (640, 360)
+    cap = lambda s: [('@canvas', nine(ci, 216, 20, 6), 104, 48, 2), t(104, 58, 432, s, 15)]
+    A = {**adult_anims(), **adult_anims_l3()}
+    g11 = g11_mockups()
+
+    def poses(names, title):
+        items = [('@rect', 0, 0, 640, 360, '#FFF4E0'), t(0, 8, 640, title, 18)]
+        for i, n in enumerate(names):
+            x, y = 8 + (i % 3) * 208, 40 + (i // 3) * 160
+            items += [('@rect', x, y, 200, 124, '#F7E6CB'), ('@canvas', A[n][0], x + 32, y + 18, 2, caramel), t(x, y + 130, 200, n, 14)]
+        return items
+
+    def poses_coats():
+        items = [('@rect', 0, 0, 640, 360, '#FFF4E0'), t(0, 8, 640, 'One design, three coats', 18)]
+        for i, coat in enumerate(COATS):
+            x = 8 + i * 210
+            items += [('@canvas', A['wag'][1], x + 40, 40, 2, COATS[coat]), t(x, 150, 210, coat, 15)]
+        items += [t(0, 186, 640, 'Growing up: puppy, young dog, adult', 18)]
+        for (cv, x) in ((puppy_anims()['wag'][1], 90), (young_anims()['wag'][1], 260), (A['wag'][1], 430)):
+            items.append(('@canvas', cv, x, 316 - cv.h * 2, 2, caramel))
+        return items
+
+    # bath overview with the new three-board shelf
+    def bath_view(drag=None):
+        items = [('@canvas', draw_bath_bg(), 0, 0, 2)]
+        x, feet = BATH['mat_x'], BATH['mat_feet']
+        items.append(('@canvas', dog_with([i for i in ISSUES if i != 'ears']), x * 2, (feet - BIG_GROUND) * 2, 2, caramel))
+        items.append(('@canvas', draw_tub_front(), 0, 0, 2))
+        for i, name in enumerate(CARE):
+            if name == drag:
+                continue
+            cv = care_item(name)
+            items.append(('@canvas', cv, BATH['shelf_x'][i % 2] * 2, (BATH['boards'][i // 2] - cv.h) * 2, 2))
+        if drag:
+            items += [('@canvas', part_ring('teeth'), x * 2, (feet - BIG_GROUND) * 2, 2), ('@canvas', care_item(drag), (x + 74) * 2, (feet - BIG_GROUND + 22) * 2, 2)]
+        return items + hud8(40, 'Biscuit', 'bath', 'Bath time  2 of 2')
+
+    def bubbles_at(spots):
+        B = z_bubbles()
+        return [('@canvas', B[k], (x - 12) * 2, (y - 12) * 2, 2) for x, y, k in spots]
+
+    def lcg(n, seed, x0, x1, y0, y1):
+        out, v = [], seed
+        for _ in range(n):
+            v = (v * 1103515245 + 12345) & 0x7fffffff
+            x = x0 + v % (x1 - x0)
+            v = (v * 1103515245 + 12345) & 0x7fffffff
+            y = y0 + v % (y1 - y0)
+            out.append((x, y, (v >> 8) % 4))
+        return out
+
+    # ---- brushing the teeth
+    tartar = [('@canvas', z_tartar(i), Z_TEETH[i][0] * 2, Z_TEETH[i][1] * 2, 2) for i in (3, 4, 5)]
+    teeth = [('@canvas', z_teeth(), 0, 0, 2, caramel)] + tartar + bubbles_at([(84, 112, 1), (100, 126, 2), (128, 118, 0), (140, 128, 1), (172, 118, 3), (116, 104, 0)])
+    teeth += [('@canvas', z_brush(), 186 * 2, 106 * 2, 2), ('@canvas', hand_frames()[1], 200 * 2, 110 * 2, 2)]
+    teeth += cap('Brush the dirty teeth clean. Rub back and forth!') + hud8(44, 'Biscuit', 'bath', 'Teeth  1 of 5')
+    # ---- clipping the nails
+    nails = [('@canvas', z_nails(), 0, 0, 2, caramel)]
+    for i, (cx, by) in enumerate(Z_NAILS):
+        nails.append(('@canvas', z_nail(1 if i < 2 else 0), (cx - NAIL_W // 2) * 2, (by - NAIL_H) * 2, 2))
+    nails += [('@canvas', z_nail(2), (Z_NAILS[1][0] + 12) * 2, (Z_NAILS[1][1] - 12) * 2, 2),
+              ('@canvas', z_clippers(False), (Z_NAILS[2][0] - 4) * 2, (Z_NAILS[2][1] - NAIL_H + 2) * 2, 2),
+              ('@canvas', hand_frames()[1], (Z_NAILS[2][0] + 20) * 2, (Z_NAILS[2][1] - NAIL_H + 24) * 2, 2)]
+    nails += cap('Clip only the clear tip. Never the pink part!') + hud8(44, 'Biscuit', 'bath', 'Nails  2 of 5')
+    # ---- shampoo, rinse, towel: the whole dog in the shower tray
+    dx, dy = BW_DOG
+    base = [('@canvas', draw_bw_bg(), 0, 0, 2), ('@canvas', draw_bw_tray_back(), 0, 0, 2)]
+    wetdog = ('@canvas', big_dog_wet(), dx * 2, dy * 2, 2, wet_cols(caramel))
+    front = ('@canvas', draw_bw_tray_front(), 0, 0, 2)
+    F = z_foam()
+    foam = lambda spots: [('@canvas', F[k], (x - 8) * 2, (y - 8) * 2, 2) for x, y, k in spots]
+    on_dog = [(dx + 14, dy + 28, 3), (dx + 28, dy + 22, 2), (dx + 40, dy + 26, 3), (dx + 52, dy + 30, 2), (dx + 22, dy + 36, 1), (dx + 36, dy + 36, 2),
+              (dx + 48, dy + 20, 1), (dx + 60, dy + 14, 2), (dx + 64, dy + 22, 3), (dx + 10, dy + 22, 0), (dx + 46, dy + 38, 1), (dx + 58, dy + 36, 0)]
+    shampoo = base + [wetdog] + foam(on_dog) + [front, ('@canvas', hand_frames()[1], (dx + 34) * 2, (dy + 22) * 2, 2)]
+    shampoo += cap('Rub the shampoo all over! Make lots of bubbles.') + hud8(48, 'Biscuit', 'bath', 'Shampoo  3 of 5')
+    shampoo += [('assets/ui/meter_frame.png', 128 * 2, 160 * 2, 2), ('assets/ui/meter_fill_green.png', 128 * 2 + 2, 160 * 2 + 2, 2)]
+    rinse = base + [wetdog] + foam([p for p in on_dog if p[0] > dx + 40]) + foam([(dx + 28, dy + 24, 4)])
+    rinse += [('@canvas', z_shower(), (dx + 8) * 2, (dy - 30) * 2, 2), ('@canvas', z_stream(1), (dx + 14) * 2, (dy - 6) * 2, 2), front]
+    rinse += cap('Wash all the bubbles off with the shower.') + hud8(48, 'Biscuit', 'bath', 'Rinse  4 of 5')
+    drydog = ('@canvas', crop(big_dog(), 0, 0, 38, BIG_H), dx * 2, dy * 2, 2, caramel)
+    mat = [('@canvas', draw_bw_bg(), 0, 0, 2)]
+    towel = mat + [wetdog, drydog, ('@canvas', z_towel(), (dx + 8) * 2, (dy + 10) * 2, 2), ('@canvas', z_drip(), (dx + 56) * 2, (dy + 44) * 2, 2), ('@canvas', z_drip(), (dx + 60) * 2, (dy + 50) * 2, 2)]
+    towel += cap('Rub Biscuit dry with the towel.') + hud8(48, 'Biscuit', 'bath', 'Towel  4 of 5')
+    # ---- fleas
+    fleas = [('@canvas', z_fur(False), 0, 0, 2, caramel)]
+    for i, (x, y) in enumerate(Z_FLEA_SPOTS):
+        fleas.append(('@canvas', z_tuft(), (x - 11) * 2, (y - 5) * 2, 2, caramel))
+    fleas += [('@canvas', z_flea(1), (Z_FLEA_SPOTS[1][0] - 7) * 2, (Z_FLEA_SPOTS[1][1] - 12) * 2, 2), ('@canvas', z_flea(0), (Z_FLEA_SPOTS[3][0] - 7) * 2, (Z_FLEA_SPOTS[3][1] - 9) * 2, 2),
+              ('@canvas', z_flea(2), (Z_FLEA_SPOTS[4][0] - 7) * 2, (Z_FLEA_SPOTS[4][1] - 9) * 2, 2),
+              ('@canvas', z_comb(), (Z_FLEA_SPOTS[4][0] - 14) * 2, (Z_FLEA_SPOTS[4][1] - 30) * 2, 2)]
+    fleas += cap('Catch the fleas as they pop out! Tap them!') + hud8(48, 'Biscuit', 'bath', 'Fleas: caught 3 of 8')
+    # ---- fetch targets
+    P = PARK
+    fetch = [('@canvas', z_lawn(), 0, 0, 2)]
+    for k, (name, w, h, cx, cy) in enumerate(Z_TARGETS):
+        fetch.append(('@canvas', z_target(w, h, k == 1), (cx - (w + 4) // 2) * 2, (cy - (h + 4) // 2) * 2, 2))
+    fetch += [('@canvas', crop(kid('stand'), 0, 0, 40, KID_H), 56 * 2, (152 - KID_H) * 2, 2), ('@canvas', A['sit'][0], (112 - ADULT_W // 2) * 2, (152 - ADULT_H) * 2, 2, caramel)]
+    for k in range(1, 10):
+        u = k / 10
+        x = 146 + u * (238 - 146); y = 150 - 4 - 70 * u * (1 - u) * 4 / 2
+        fetch.append(('@canvas', demo_dot(), round(x * 2) - 6, round(y * 2) - 6, 2))
+    fetch += [('@canvas', tennis_ball(), 128 * 2, 142 * 2, 2), ('@canvas', hand_frames()[1], 124 * 2, 146 * 2, 2)]
+    fetch += cap('Hit the glowing target! Drag back to aim, then let go.') + hud8(46, 'Biscuit', 'ball', 'Fetch  1 of 2')
+    hit = [fetch[0]] + [x for x in fetch[1:4]] + [('@canvas', z_hit(), (238 - 14) * 2, (138 - 14) * 2, 2)] + fetch[4:6] + [('@canvas', tennis_ball(), 236 * 2, 134 * 2, 2), ('@canvas', icon('heart'), 112 * 2, 80 * 2, 2)]
+    hit += cap('Bullseye! +10') + hud8(52, 'Biscuit', 'ball', 'Fetch  1 of 2')
+    # ---- the fountain
+    def fount(level, spill=False, pressed=True, label='Hold the button to fill the bowl up to the green marks.'):
+        items = [('@canvas', z_fountain(), 0, 0, 2), ('@canvas', z_bowl(level), FILL['bowl'][0] * 2, FILL['bowl'][1] * 2, 2),
+                 ('@canvas', z_bowl_marks(), (FILL['bowl'][0] + BW) * 2 + 2, FILL['bowl'][1] * 2, 2),
+                 ('@canvas', z_water_stream(1), 154 * 2, 56 * 2, 2), ('@canvas', z_button(pressed), FILL['button'][0] * 2, FILL['button'][1] * 2, 2),
+                 ('@canvas', hand_frames()[1], (FILL['button'][0] + 14) * 2, (FILL['button'][1] + 8) * 2, 2)]
+        if spill:
+            items.append(('@canvas', z_spill(1), 112 * 2, 70 * 2, 2))
+        return items + cap(label) + hud8(60, 'Biscuit', 'water', 'Fetch  1 of 2')
+    # ---- the park with cues and the coral bowl
+    def park_cues():
+        items = [('@canvas', draw_park(), 0, 0, 2), ('@canvas', park_shade(), PARK['shade'][0] * 2, PARK['shade'][1] * 2, 2),
+                 ('@canvas', park_tree(), -4 * 2, (PARK['ground'] - 122) * 2, 2), ('@canvas', fountain(), 274 * 2, (PARK['ground'] + 2 - 52) * 2, 2),
+                 ('@canvas', water_bowl(False), (PARK['bowl'][0] - 11) * 2, (PARK['bowl'][1] - 12) * 2, 2),
+                 ('@canvas', crop(kid('stand'), 0, 0, 40, KID_H), PARK['kid_x'] * 2, (PARK['ground'] - KID_H) * 2, 2),
+                 ('@canvas', A['pant'][0], (150 - ADULT_W // 2) * 2, (PARK['ground'] - ADULT_H) * 2, 2, caramel)]
+        cue = pointer_cue()[1]
+        items += [('@canvas', cue, 60 * 2, 60 * 2, 2)]
+        return items + hud8(40, 'Biscuit', 'water', 'Rest in the shade')
+    shelf = bath_view('toothbrush')
+    return [('The adult dog, redrawn like the approved Level 2 dog: the head sits high on a tall chest with a flat back (part 1 of 3)', W2, poses(['idle', 'wag', 'walk', 'run', 'carry', 'sit'], 'Adult dog, part 1 of 3')),
+            ('The adult dog: resting, drinking and getting tired (part 2 of 3)', W2, poses(['rest', 'drink', 'tired', 'pant', 'flop', 'lunge'], 'Adult dog, part 2 of 3')),
+            ('The adult dog: meeting Sam, scared and sad (part 3 of 3)', W2, poses(['sniff', 'duck', 'nervous', 'stress', 'sad'], 'Adult dog, part 3 of 3')),
+            ('Same design in all three coats, next to the puppy and the young dog', W2, poses_coats()),
+            ('The walk with the new dog: the leash now runs to the collar', W2, g11[0][2]),
+            ('The walk: pulled towards the squirrel', W2, g11[1][2]),
+            ('The park gate story panel', W2, g11[10 + 1][2]),
+            ('The leash story panel', W2, g11[10][2]),
+            ('The evening story panel', W2, g11[12][2]),
+            ('Meeting Sam: pet the side of the neck and chest (the ring follows the new neck)', W2, g11[7][2]),
+            ('Bath time: the shelf now holds 6 things (ear cleaner gone, flea comb added) on three boards; drag one to the dog', W2, shelf),
+            ('Bath close-up, teeth: drag the brush over each dirty tooth; the tartar fades and bubbles appear', W2, teeth),
+            ('Bath close-up, nails: drag the clippers to the clear tip. The pink part (the quick) is off limits', W2, nails),
+            ('Bath, shampoo: the whole dog stands in the shower tray. Bubbles pop up wherever you rub, with a progress bar', W2, shampoo),
+            ('Bath, rinse: drag the shower over the whole dog to wash the foam away', W2, rinse),
+            ('Bath, towel: rub the whole dog dry (the wet coat fades to dry as you go)', W2, towel),
+            ('Bath close-up, fleas: whack-a-mole! Fleas pop out of the fur; tap them before they hide', W2, fleas),
+            ('Fetch, hit the target: the lit target is where the ball must land. Drag back farther for the far target', W2, fetch),
+            ('Fetch: a hit', W2, hit),
+            ('Water: not enough (the water is below the green marks): try again', W2, fount(3, pressed=False, label='Not enough water. Hold the button again!')),
+            ('Water: just right (between the dashed lines)', W2, fount(7, pressed=False, label='Just right! Now take the bowl to Biscuit.')),
+            ('Water: too much! It overflows: try again', W2, fount(10, spill=True, label='Too full! The water spilled. Try again.')),
+            ('Tired dog: a cue arrow bobs over the next thing to do (the shady tree), and the bowl is now coral', W2, park_cues())]
+
+
+GROUPS = {1: group1, 2: group2, 3: group3, 4: group4, 5: group5, 6: group6, 8: group8, 9: group9, 10: group10, 11: group11, 12: group12}
+SCENES = {2: SCENES2, 3: ui_mockups(), 4: screen_mockups(), 5: keyboard_mockups(), 6: l2_mockups(), 8: g8_mockups(), 9: g9_mockups(), 10: g10_mockups(), 11: g11_mockups(), 12: g12_mockups()}
 
 
 # ---------------------------------------------------------------- check / export / preview
@@ -4038,3 +4737,4 @@ def main(argv):
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))
+

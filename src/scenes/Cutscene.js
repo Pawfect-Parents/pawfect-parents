@@ -3,6 +3,7 @@ import { art, nine, text, W, WORLD, CURSOR } from '../ui.js';
 import { CUTSCENES, fill } from '../content.js';
 import { sfx } from '../sfx.js';
 import { load } from '../save.js';
+import { music } from '../audio.js';
 
 // Letterboxed story beats (CUTSCENES in content.js): a panel with the speaker's face (parent, vet, or none for narration) and the
 // line in the bottom bar, a full-screen time card ("Later that afternoon"), or the growth panel.
@@ -17,6 +18,7 @@ export class Cutscene extends GameScene {
     const { name, coat } = load();
     this.dogName = name; this.coat = coat;
     this.panels = CUTSCENES[this.key];
+    music.play('story');
     this.input.once('pointerdown', () => sfx.unlock());
 
     this.stage = this.add.container(0, 0);

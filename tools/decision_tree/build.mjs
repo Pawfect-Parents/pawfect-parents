@@ -142,16 +142,16 @@ const potty = {
 
 // ---------------------------------------------------------------- Level 2, Task 1: Spot the Difference
 const SP = LEVEL2.spot, B = LEVEL2.bath;
-const diffKids = Object.entries(SP.diffs).map(([id, d]) => act(`Tap the ${SP.names[d.part]}, then the difference in the close-up`, [good(`Found: ${id}`, {
+const diffKids = Object.entries(SP.diffs).map(([id, d]) => act(`Tap the ${SP.names[d.part]}`, [good(`Found: ${id}`, {
   meter: '+15', lo: ['LO4'], cards: [card('good', 'Found it!', d.fact)],
-  note: 'Circled in both close-ups and in the big picture. The counter in the task card goes up.',
+  note: 'Circled on the dog or the product. A “Found it!” card shows zoomed photos of the healthy dog and yours side by side with the difference circled, and the vet says why it matters. The counter in the task card goes up.',
 })]));
-diffKids.push(...Object.entries(SP.decoys).map(([id, line]) => act(`Tap the ${SP.names[id]} (a decoy)`, [neutral('They are the same', { lines: [vet(line)], lo: ['LO4'], note: 'No change to the meter. Back closes the close-up.' })])));
-diffKids.push(act('Tap the wrong place in a close-up', [bad('A miss', { meter: '−5 (once per close-up)', lines: [vet(SP.miss), vet(SP.missAgain)], lo: ['LO4'] })]));
+diffKids.push(...Object.entries(SP.decoys).map(([id, line]) => act(`Tap the ${SP.names[id]} (a decoy)`, [neutral('They are the same', { lines: [vet(line)], lo: ['LO4'], note: 'No change to the meter.' })])));
+diffKids.push(act('Tap a difference that is already found', [neutral('Already found', { lines: [vet(SP.already)] })]));
 diffKids.push(act('Do nothing for 25 seconds', [info('Idle hint', { lines: [hint('Vet', SP.hint.replace('{part}', 'paws'))], lo: ['LO4'], note: 'Names a part that is still unfound.' })]));
 const spotTask = {
   id: 'spot', title: 'Level 2, Task 1: Spot the Difference', nav: 'L2 Spot the Difference', lo: ['LO4'],
-  desc: 'Two framed pictures: a healthy dog with the right products, and your dog with the grooming bag from home. Hovering a part lights it up in both. Tapping opens both close-ups side by side. Eight differences, three decoys.',
+  desc: 'Two framed pictures: a healthy dog with the right products, and your dog with the grooming bag from home. Hovering a part lights it up in both. Every tray product is named under it. Tapping a part or product that differs circles it and shows a card with zoomed photos of both sides. Eight differences, three decoys.',
   roots: [
     scene('Level 2 intro cutscene', { lines: beats('l2_intro'), lo: ['CTX', 'LO4'] }),
     dec('Start of the task', { sub: `${DEMO} Meter drain: 0.35 per second.`, lines: [vet(SP.intro)], lo: ['LO4'], kids: diffKids }),
@@ -160,17 +160,25 @@ const spotTask = {
 };
 
 // ---------------------------------------------------------------- Level 2, Task 2: Bath Time
+const BATH_NOTE = {
+  toothbrush: 'Zoomed-in mini-game: rub the brush over each dirty tooth until the tartar is gone. The teeth problem disappears.',
+  clippers: 'Zoomed-in mini-game: drag the clippers to the clear tip of each nail and snip it. The nails problem disappears.',
+  shampoo: 'Mini-game on the whole dog: rub all over to make bubbles (a progress bar fills), then hold the shower over the bubbles to wash them all off.',
+  towel: 'Mini-game on the whole dog: rub the wet dog and each patch dries.',
+  comb: 'Zoomed-in whack-a-mole: tap each flea as it pops out of the fur (8 fleas). The fleas problem disappears.',
+  flea: 'The drops go on the back of the neck: a pulsing ring, a bobbing arrow and a “Back of the neck” tag mark the spot, and the drop area is generous. The last step of the task.',
+};
 const bathKids = B.order.map(id => { const it = B.items[id]; return act(`Drag the ${it.name} onto the ${it.part}`, [good('Right place', {
-  meter: '+15', lo: ['LO4'], lines: [parent(it.line)],
-  note: it.issue ? `The ${it.issue} problem disappears from the dog.` : id === 'shampoo' ? 'Then rub back and forth until the foam is full (a demo shows how).' : 'Then rub the dog dry.',
+  meter: '+15', lo: ['LO4'], lines: [parent(it.line)], cards: [card('good', it.title, it.after)], note: BATH_NOTE[id],
 })]); });
+bathKids.push(act('Snip the pink part of a nail', [bad('The quick', { meter: '−5', lines: [parent(B.items.clippers.quick)], note: 'After the first time, a short banner says “Ouch! Only the clear tip!”.', lo: ['LO4'] })]));
 bathKids.push(act('Drop an item on the wrong part', [bad('Wrong part', { meter: '−5', lines: [parent(B.wrong.replace('{item}', 'dog toothbrush').replace('{part}', 'teeth'))], lo: ['LO4'] })]));
-bathKids.push(act('Use something too early', [neutral('Not yet', { lines: Object.entries(B.notYet).map(([, l]) => parent(l)), note: 'Teeth, nails and ears on the mat; shampoo in the tub; then the towel; flea drops last, once dry.' })]));
+bathKids.push(act('Use something too early', [neutral('Not yet', { lines: Object.entries(B.notYet).map(([, l]) => parent(l)), note: 'Teeth and nails first; then the shampoo; then the towel; then the flea comb; the flea drops last.' })]));
 const bathTask = {
   id: 'bath', title: 'Level 2, Task 2: Bath Time', nav: 'L2 Bath Time', lo: ['LO4'],
-  desc: 'Each care item is dragged from the shelf onto the right part of the dog; the dog’s problems disappear one by one. The part under the item lights up.',
+  desc: 'Each care item is dragged from the shelf onto the right part of the dog (the part under it lights up), which opens a mini-game: brush the teeth, clip the nails, lather, rinse, towel, and whack-a-flea. The dog’s problems disappear one by one. There is no ear cleaner.',
   roots: [dec('Start of the task', { sub: DEMO, lines: [parent(B.intro)], lo: ['LO4'], kids: bathKids }),
-    good('Task complete', { lines: [parent(B.tub), parent(B.scrubbed), parent(B.dried), parent(B.done)], note: 'The Check-up Day album page.', lo: ['LO4'] })],
+    good('Task complete', { lines: [parent(B.shower), parent(B.dry), parent(B.fleas), parent(B.done)], note: 'The Check-up Day album page.', lo: ['LO4'] })],
 };
 
 // ---------------------------------------------------------------- Level 3: the walk, Fetch, meeting Sam
@@ -187,13 +195,21 @@ const walkTask = {
 };
 const fetchTask = {
   id: 'fetch', title: 'Level 3, Task 1: Fetch & Exercise', nav: 'L3 Fetch', lo: ['LO6'],
-  desc: `Drag the ball back and let go to throw. After ${F.tiredAfter} fetches the dog pants and slows down; nothing on screen points this out.`,
-  roots: [dec('Playing fetch', { sub: DEMO, lines: [parent(F.intro)], lo: ['LO6'], kids: [
-    act('Throw the ball', [good('A fetch', { meter: '+10', dog: 'The dog runs, brings the ball back and drops it. From the fourth fetch it pants; the fifth is slow.', lo: ['LO6'] })]),
-    act('Keep throwing while it pants', [bad('The dog flops down', { meter: '−5', dog: 'It lies down instead of fetching, with a hot thought bubble.', cards: [card('bad', F.flop.title, F.flop.fact)], lines: [parent(F.flopLine)], note: 'A demo shows the rest response.', lo: ['LO6'] })]),
-    act('Tap the shady tree (once tired)', [good('Rest in the shade', { meter: '+15', lines: [parent(F.shade)], lo: ['LO6'] })]),
-    act('Drag the water bowl to the dog (once tired)', [good('A drink', { meter: '+15', lines: [parent(F.water)], lo: ['LO6'] })]),
-    act('Shade or water before it is tired', [neutral('Not yet', { lines: [parent(F.tooSoon)] })]),
+  desc: `Part 1, a close-up lawn with three painted targets: drag the ball back and let go to hit the glowing one. After ${F.tiredAfter} fetches the dog pants and slows down; nothing on screen points this out. Part 2, back in the park: rest in the shade, fill the coral bowl at the fountain up to the green marks, and give it to the dog. Bobbing arrows, the task card and an idle hint guide this part.`,
+  roots: [dec('Playing fetch', { sub: `${DEMO} Meter drain: 0.45 per second.`, lines: [parent(F.intro)], lo: ['LO6'], kids: [
+    act('Throw the ball at the glowing target', [good('Bullseye', { meter: '+10', dog: 'The ball lands on the target. The dog runs, brings it back and drops it.', note: `A banner says “${F.hit}” and the next target glows. From the fourth fetch the dog pants; the fifth is slow.`, lo: ['LO6'] }),
+      neutral('A miss', { dog: 'The dog still fetches the ball.', note: `A banner says “${F.miss}”. No change to the meter.` })]),
+    act('Keep throwing while it pants', [bad('The dog flops down', { meter: '−5', dog: 'It lies down instead of fetching, with a hot thought bubble.', cards: [card('bad', F.flop.title, F.flop.fact)], lines: [parent(F.flopLine)], note: 'The lawn closes and the park shows arrows for what to do next.', lo: ['LO6'] })]),
+    act('Press Rest once the dog is tired', [good('Back to the park', { lines: [parent(F.parkLine)], note: 'A bobbing arrow points at the shady tree; the task card says “Rest in the shade”.', lo: ['LO6'] })]),
+    act('Press Rest before it is tired', [neutral('Not yet', { lines: [parent(F.tooSoon)] })]),
+    act('Tap the shady tree', [good('Rest in the shade', { meter: '+15', lines: [parent(F.shade), parent(F.needWater)], note: 'The arrow moves to the coral bowl; the task card says “Fill the bowl”.', lo: ['LO6'] })]),
+    act('Drag the coral bowl to the fountain and hold the button', [
+      bad('Not enough water', { meter: '−5', lines: [parent(F.fill.under)], note: 'The bowl empties and the player tries again.', lo: ['LO6'] }),
+      bad('Too much water', { meter: '−5', lines: [parent(F.fill.over)], dog: 'The water spills over the rim.', note: 'The bowl empties and the player tries again.', lo: ['LO6'] }),
+      good('Just right', { meter: '+15', lines: [parent(F.fill.done)], note: 'Let go with the water between the green marks. The arrow moves to the dog; the task card says “Give water”.', lo: ['LO6'] })]),
+    act('Drag the empty bowl to the dog', [neutral('Fill it first', { lines: [parent(F.fill.empty)] })]),
+    act('Drag the full bowl to the dog', [good('A drink', { meter: '+15', lines: [parent(F.water)], lo: ['LO6'] })]),
+    act('Do nothing for 15 seconds', [info('Idle hint', { lines: [hint('Parent', F.hints.rest.replace('{name}', 'the dog'))], note: 'Names the next step (rest, bowl, or water).' })]),
   ] }),
   good('Rested and watered', { cards: [card('info', F.tip.title, F.tip.fact)], lines: [parent(F.done)], note: 'The “A little later” card, then Sam arrives.', lo: ['LO6'] })],
 };

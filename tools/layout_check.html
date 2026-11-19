@@ -17,7 +17,7 @@ const FONT = { fontFamily: '"Pixelify Sans"', color: '#5A3E36' };
 const BAR = { wrap: 498, maxH: 42 };                  // the cutscene text bar: 2 lines at 16px
 
 // every string shown in a fact card, in the dialogue box, or in the cutscene bar
-const CARD_KEYS = ['fact', 'tip', 'good', 'bad', 'pet', 'sniff', 'space', 'head', 'chest'];
+const CARD_KEYS = ['fact', 'tip', 'good', 'bad', 'pet', 'sniff', 'space', 'head', 'chest', 'after'];
 const facts = [], speech = [], bar = [];
 (function walk(o, inGreet) {
   for (const [k, v] of Object.entries(o)) {

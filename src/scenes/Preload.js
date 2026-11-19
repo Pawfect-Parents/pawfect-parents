@@ -8,16 +8,17 @@ const UI = ['bubble_speech', 'bubble_speech_tail', 'bubble_thought', 'bubble_tho
   'level_card', 'pin', 'found_ring', 'found_ring_small', 'hover_frame'];
 const ICONS = ['bowl', 'question', 'tummy', 'heart', 'treat', 'clean', 'scold', 'droplet', 'pad', 'bulb', 'check', 'cross', 'star',
   'sound_on', 'sound_off', 'pause', 'vet', 'help', 'magnifier', 'bath', 'ball', 'hot', 'leash', 'park', 'water', 'stop', 'run', 'sniff',
-  'space', 'pet'];
+  'space', 'pet', 'passport'];
 const FOODS = ['kibble', 'chocolate', 'carrot', 'grapes', 'chicken', 'onion'];
 const PANELS = ['bedroom', 'car_there', 'rescue', 'chosen', 'car', 'porch', 'fridge', 'supplies', 'afternoon', 'afternoon_sniff', 'night',
   'scratching', 'grooming_bag', 'clinic', 'vet_chart', 'vaccine', 'leash', 'park_gate', 'evening_home'];
-// Level 2 close-ups: [part, sides]. Parts that show the dog come per coat.
-const CLOSEUPS = [['teeth', 2], ['coat', 2], ['paws', 2], ['ears', 2], ['eyes', 1], ['tail', 1], ['toy', 2], ['toothpaste', 2], ['shampoo', 2],
-  ['flea', 2], ['brush', 1]];
-const COAT_CU = ['teeth', 'coat', 'paws', 'ears', 'eyes', 'tail', 'toy'];
-const DIFFS = ['teeth', 'coat', 'paws', 'ears', 'toothpaste', 'shampoo', 'flea', 'toy'];
 const PARTS = ['ears', 'teeth', 'eyes', 'paws', 'coat', 'tail', 'neck'];
+// Level 2 / 3 mini-game sheets: [key, frame width, frame height]. Their sizes mirror the Z_* constants in tools/sprites.py.
+const SHEETS = [['zb_tartar', 30, 48], ['zb_bubble', 24, 24], ['zb_foam', 16, 16], ['zb_nail', 12, 36], ['zb_clippers', 36, 36], ['zb_stream', 28, 60],
+  ['zb_flea', 14, 12], ['zt_target_near', 56, 24], ['zt_target_mid', 46, 20], ['zt_target_far', 36, 16], ['zw_bowl', 64, 46], ['zw_stream', 12, 68],
+  ['zw_spill', 96, 30], ['zw_button', 26, 34]];
+// Level 2 comparison photos: one healthy and one "yours" close-up per difference; the ones that show the dog come per coat
+const CU = ['teeth', 'coat', 'paws', 'ears', 'toothpaste', 'shampoo', 'flea', 'toy'], CU_COAT = ['teeth', 'coat', 'paws', 'ears', 'toy'];
 const TRAY = [['toothpaste', 'dog'], ['toothpaste', 'home'], ['shampoo', 'dog'], ['shampoo', 'home'], ['flea', 'dog'], ['flea', 'home'],
   ['toy', 'dog'], ['toy', 'home'], ['brush', 'dog']];
 const YOUNG_ANIMS = { idle: 4, wag: 9, sit: 2 };
@@ -49,29 +50,33 @@ export class Preload extends GameScene {
     this.load.on('progress', p => paws.forEach((paw, i) => paw.setTexture(i < Math.round(p * 8) ? 'paw_full' : 'paw_empty')));
 
     const L = this.load, sheet = (key, path, w, h) => L.spritesheet(key, path, { frameWidth: w, frameHeight: h });
-    for (const k of ['living_room', 'counter_closeup', 'spot_bg', 'bath_bg', 'bath_tub_front', 'street', 'park']) L.image(k, `assets/bg/${k}.png`);
+    for (const k of ['living_room', 'counter_closeup', 'spot_bg', 'bath_bg', 'street', 'park', 'bw_bg', 'bw_tray_back', 'bw_tray_front', 'zt_bg', 'zw_bg']) L.image(k, `assets/bg/${k}.png`);
     for (const k of ['title_bg', 'logo', 'album_bg', 'polaroid', 'spotlight', 'select_bg', 'timecard_bg', 'finale_bg']) L.image(k, `assets/screens/${k}.png`);
     for (const c of COATS) {
       for (const p of PANELS) L.image(`panel_${p}_${c}`, `assets/screens/panel_${p}_${c}.png`);
       for (const t of ['thumb_home', 'thumb_clinic', 'thumb_park']) L.image(`${t}_${c}`, `assets/screens/${t}_${c}.png`);
       for (const a of PUPPY_ANIMS) sheet(`puppy_${c}_${a}`, `assets/sprites/puppy_${c}_${a}.png`, 32, 32);
       for (const a of Object.keys(YOUNG_ANIMS)) sheet(`young_${c}_${a}`, `assets/sprites/young_${c}_${a}.png`, 40, 40);
-      for (const a of Object.keys(ADULT_ANIMS)) sheet(`adult_${c}_${a}`, `assets/sprites/adult_${c}_${a}.png`, 48, 48);
+      for (const a of Object.keys(ADULT_ANIMS)) sheet(`adult_${c}_${a}`, `assets/sprites/adult_${c}_${a}.png`, 54, 50);
       sheet(`big_${c}`, `assets/sprites/big_${c}.png`, 76, 62);
+      L.image(`big_wet_${c}`, `assets/sprites/big_wet_${c}.png`);
+      for (const k of ['teeth', 'nails', 'fur_dry']) L.image(`zb_${k}_${c}`, `assets/screens/zb_${k}_${c}.png`);
+      L.image(`zb_tuft_${c}`, `assets/sprites/zb_tuft_${c}.png`);
     }
-    for (const [part, n] of CLOSEUPS) {
-      for (const side of ['healthy', 'yours'].slice(0, n)) {
-        if (COAT_CU.includes(part)) for (const c of COATS) L.image(`cu_${part}_${side}_${c}`, `assets/screens/cu_${part}_${side}_${c}.png`);
+    for (const part of CU) {
+      for (const side of ['healthy', 'yours']) {
+        if (CU_COAT.includes(part)) for (const c of COATS) L.image(`cu_${part}_${side}_${c}`, `assets/screens/cu_${part}_${side}_${c}.png`);
         else L.image(`cu_${part}_${side}`, `assets/screens/cu_${part}_${side}.png`);
       }
+      L.image(`found_cu_${part}`, `assets/ui/found_cu_${part}.png`);
     }
-    for (const d of DIFFS) L.image(`found_cu_${d}`, `assets/ui/found_cu_${d}.png`);
     for (const n of ['nails', 'ears', 'teeth', 'fleas']) L.image(`issue_${n}`, `assets/sprites/issue_${n}.png`);
     for (const p of PARTS) { L.image(`part_${p}`, `assets/sprites/part_${p}.png`); L.image(`ring_${p}`, `assets/sprites/ring_${p}.png`); }
     for (const [t, s] of TRAY) L.image(`tray_${t}_${s}`, `assets/sprites/tray_${t}_${s}.png`);
-    for (const k of ['toothbrush', 'clippers', 'ear', 'towel']) L.image(`care_${k}`, `assets/sprites/care_${k}.png`);
-    sheet('foam', 'assets/sprites/foam.png', 76, 62);
-    for (const k of ['kid_park', 'leash_slack', 'leash_tight', 'sandwich', 'park_tree', 'park_shade', 'fountain', 'ball', 'ball_shadow', 'sam_hand',
+    for (const k of ['toothbrush', 'clippers', 'comb', 'towel']) L.image(`care_${k}`, `assets/sprites/care_${k}.png`);
+    for (const [k, w, h] of SHEETS) sheet(k, `assets/sprites/${k}.png`, w, h);
+    for (const k of ['zb_brush', 'zb_shower', 'zb_drip', 'zb_towel', 'zb_comb', 'zt_hit', 'zw_marks']) L.image(k, `assets/sprites/${k}.png`);
+    for (const k of ['kid_park', 'leash_slack', 'leash_tight', 'sandwich', 'park_tree', 'park_shade', 'fountain', 'ball', 'ball_shadow', 'sam_reach',
       'adult_part_head', 'adult_part_chest', 'adult_ring_head', 'adult_ring_chest']) L.image(k, `assets/sprites/${k}.png`);
     sheet('kid_walk', 'assets/sprites/kid_walk.png', 40, 62);
     sheet('squirrel', 'assets/sprites/squirrel.png', 20, 18);
@@ -90,6 +95,8 @@ export class Preload extends GameScene {
     for (const i of ICONS) L.image(`icon_${i}`, `assets/ui/icon_${i}.png`);
     for (const k of ['morning', 'afternoon', 'evening', 'night', 'later']) L.image(`time_${k}`, `assets/ui/time_${k}.png`);
     for (const b of ['mint', 'cream']) sheet(`button_${b}`, `assets/ui/button_${b}.png`, 16, 14);
+    for (const k of ['menu', 'story', 'home', 'vet', 'bath', 'park', 'fetch', 'passport', 'album', 'jingle_win', 'jingle_fail']) L.audio(`music_${k}`, `assets/audio/music/${k}.mp3`);
+    for (const k of ['pop', 'bark1', 'bark2', 'splash']) L.audio(`sfx_${k}`, `assets/audio/sfx/${k}.mp3`);
     sheet('cue_arrow', 'assets/ui/cue_arrow.png', 13, 17);
     sheet('hand', 'assets/ui/hand.png', 18, 22);
     sheet('tap_ring', 'assets/ui/tap_ring.png', 20, 20);
@@ -108,6 +115,9 @@ export class Preload extends GameScene {
     loop('squirrel', 3);
     loop('cat', 2);
     loop('cue_arrow', 6);
+    loop('zb_stream', 12);
+    loop('zw_stream', 12);
+    loop('zw_spill', 8);
     A.create({ key: 'tap_ring', frames: A.generateFrameNumbers('tap_ring'), frameRate: 12, repeat: 0 });
     // let the loading screen be seen for a moment even when assets come from cache
     this.time.delayedCall(900, () => this.scene.start('Title'));

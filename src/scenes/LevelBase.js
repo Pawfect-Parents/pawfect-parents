@@ -5,10 +5,12 @@
 // Each task attempt has a run id; a retry bumps it, so awaits from a cancelled attempt just stop (`if (!this.alive(run)) return`).
 // Anything modal (dialogue, card, choice, demo) goes through modal(): it pauses the meter and holds back the idle hint.
 import { GameScene } from '../view.js';
-import { art, button, choice, demo, Dialog, factCard, Hud, nine, text, wait } from '../ui.js';
+import { art, button, choice, CURSOR, demo, Dialog, factCard, Hud, nine, text, wait } from '../ui.js';
 import { HappinessMeter } from '../meter.js';
 import { fill } from '../content.js';
 import { sfx } from '../sfx.js';
+import { music } from '../audio.js';
+import { addEntry, openPassport } from '../passport.js';
 import { load, save } from '../save.js';
 
 export class LevelBase extends GameScene {
@@ -19,7 +21,7 @@ export class LevelBase extends GameScene {
   // half-finished task) is still there when the scene starts again. setup() clears it first.
   setup(cfg, level) {
     Object.assign(this, { dog: null, thought: null, menu: null, onAct: null, onFrame: null, hintText: null, hintShown: false,
-      lastProgress: 0, failing: false, cueSeen: false, run: 0, temp: [], seen: new Set(), modals: 0, demoKey: null, speaker: 'parent' });
+      lastProgress: 0, failing: false, cueSeen: false, run: 0, temp: [], seen: new Set(), modals: 0, demoKey: null, speaker: 'parent', what: null, delta: null });
     const { name, coat } = load();
     Object.assign(this, { cfg, level, coat, dogName: name, f: s => fill(s, name), wrongs: this.entry.wrongs ?? 0 });
     this.input.once('pointerdown', () => sfx.unlock());
@@ -27,7 +29,7 @@ export class LevelBase extends GameScene {
   }
 
   setupUi() {
-    this.hud = new Hud(this, this.meter, { name: this.dogName, onPause: () => this.pause(), onHelp: () => this.help() });
+    this.hud = new Hud(this, this.meter, { name: this.dogName, onPause: () => this.pause(), onHelp: () => this.help(), onPassport: () => this.passport() });
     this.hud.setHelp(false);
     this.dialog = new Dialog(this);
   }
@@ -62,7 +64,18 @@ export class LevelBase extends GameScene {
   // A line in the dialogue box. Nothing else can be tapped until OK. who: parent | vet | sam.
   say(line, who = this.speaker, opts) { return this.modal(() => this.dialog.say(who, this.f(line), opts)); }
 
+  // ---- the passport: what the player did, what happened and what they learned
+  // did() names the action; the next fact card (or note()) writes it down with the happiness change since.
+  did(what) { this.what = what; }
+  note(ok, what, learned, delta) {
+    const result = delta > 0 ? `Happiness +${delta}` : delta < 0 ? `Happiness -${-delta}` : '';
+    addEntry({ lv: this.level, ok, what: this.f(what), result, learned: this.f(learned) });
+    this.what = this.delta = null;
+  }
+  passport() { if (!this.modals && !this.menu && !this.failing) openPassport(this); }
+
   gain(n) {
+    this.delta = n;
     this.meter.add(n);
     if (n > 0) { sfx.play('chime'); this.hud.bump(); }
     else { sfx.play('boop'); this.wrongs++; }
@@ -71,6 +84,7 @@ export class LevelBase extends GameScene {
   // A fact card is shown once per level: the same fact again returns false (and shows nothing), so callers can say something short.
   async card(kind, body, title) {
     const line = this.f(body);
+    this.note(kind, this.what ?? title ?? 'Something to remember', body, this.delta);
     if (this.seen.has(line)) return false;
     this.seen.add(line);
     await this.modal(() => factCard(this, kind, line, title));
@@ -100,6 +114,31 @@ export class LevelBase extends GameScene {
   }
   help() { if (!this.modals && !this.menu && !this.failing) this.showDemo(this.demoKey, false); }
 
+  // Zoomed-in mini-games (Level 2 bath, Level 3 targets and fountain): a layer of objects that covers the scene (depth 80+, under the HUD). Its full-screen pad swallows every tap meant for the
+  // overview and carries the pointer events for the game. close() removes everything on it; cancel() does too (it is registered with own()).
+  zoomLayer() {
+    const objs = [];
+    const z = {
+      pad: null,
+      add: o => { objs.push(o); return o; },
+      close: () => { objs.forEach(o => { this.tweens.killTweensOf(o); o.destroy(); }); objs.length = 0; },
+      destroy: () => z.close(),
+    };
+    z.pad = z.add(this.add.zone(0, 0, 640, 360).setOrigin(0).setDepth(80).setInteractive({ cursor: CURSOR }));
+    return this.own(z);
+  }
+
+  // The instruction card under the HUD. flash() shows a short message for a moment.
+  banner(z, str) {
+    z.add(nine(this, 104, 48, 'card_info', 432, 40, 6).setDepth(88));
+    const t = z.add(text(this, 320, 58, this.f(str), 15).setOrigin(0.5, 0).setDepth(89));
+    let base = t.text;
+    return {
+      set: s => { base = this.f(s); t.setText(base); },
+      flash: s => { t.setText(this.f(s)); this.time.delayedCall(1500, () => { if (t.active) t.setText(base); }); },
+    };
+  }
+
   // Abandon the running task: bump the run id, stop timers and tweens, destroy everything registered with own().
   cancel() {
     this.run++;
@@ -124,7 +163,7 @@ export class LevelBase extends GameScene {
     this.meter.pause();
     this.hintText = null;
     this.setDemo(null);
-    sfx.play('win');
+    music.jingle('jingle_win');
     await this.wait(1600); if (!this.alive(run)) return;
     const data = { level: this.level, wrongs: this.wrongs };
     if (this.cfg.outro) this.scene.start('Cutscene', { key: this.cfg.outro, next: { scene: 'LevelComplete', data } });
@@ -137,6 +176,7 @@ export class LevelBase extends GameScene {
     this.hintText = null;
     this.failing = true;
     sfx.play('boop');
+    music.jingle('jingle_fail', 0.6);
     this.own(this.add.rectangle(0, 0, 640, 360, 0x3E2A24, 0.55).setOrigin(0).setDepth(250).setInteractive());
     const d = this.dog?.sprite;
     if (d?.active) {
@@ -154,25 +194,28 @@ export class LevelBase extends GameScene {
   pause() {
     if (this.menu || this.modals) return;
     this.meter.pause();
+    music.duck(0.3);
     this.tweens.pauseAll();
     this.time.paused = true;
     this.anims.pauseAll();
     const m = this.menu = this.add.container(0, 0).setDepth(400);
     m.add(this.add.rectangle(0, 0, 640, 360, 0x3E2A24, 0.5).setOrigin(0).setInteractive());
-    m.add(nine(this, 220, 64, 'card_info', 200, 232, 6));
-    m.add(text(this, 320, 80, 'Paused', 20, { bold: true }).setOrigin(0.5, 0));
-    m.add(button(this, 250, 116, 140, 32, 'Resume', () => this.unpause()));
-    const sound = button(this, 250, 158, 140, 32, sfx.muted ? 'Sound: off' : 'Sound: on', () => {
+    m.add(nine(this, 220, 56, 'card_info', 200, 276, 6));
+    m.add(text(this, 320, 72, 'Paused', 20, { bold: true }).setOrigin(0.5, 0));
+    m.add(button(this, 250, 106, 140, 32, 'Resume', () => this.unpause()));
+    m.add(button(this, 250, 146, 140, 32, 'Passport', () => { this.unpause(); openPassport(this); }, { kind: 'cream' }));
+    const sound = button(this, 250, 186, 140, 32, sfx.muted ? 'Sound: off' : 'Sound: on', () => {
       sound.label.setText(sfx.toggle() ? 'Sound: off' : 'Sound: on');
     }, { kind: 'cream' });
     m.add(sound);
-    m.add(button(this, 250, 200, 140, 32, 'Level select', () => { this.unpause(); this.scene.start('LevelSelect', {}); }, { kind: 'cream', size: 15 }));
-    m.add(button(this, 250, 242, 140, 32, 'Quit to title', () => { this.unpause(); this.scene.start('Title', {}); }, { kind: 'cream', size: 15 }));
+    m.add(button(this, 250, 226, 140, 32, 'Level select', () => { this.unpause(); this.scene.start('LevelSelect', {}); }, { kind: 'cream', size: 15 }));
+    m.add(button(this, 250, 266, 140, 32, 'Quit to title', () => { this.unpause(); this.scene.start('Title', {}); }, { kind: 'cream', size: 15 }));
   }
 
   unpause() {
     this.menu.destroy();
     this.menu = null;
+    music.duck(1);
     this.meter.resume();
     this.tweens.resumeAll();
     this.time.paused = false;
